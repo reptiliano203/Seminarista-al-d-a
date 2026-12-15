@@ -1,0 +1,230 @@
+export type AppRoute =
+  | 'inicio'
+  | 'liturgia'
+  | 'lecturas'
+  | 'santoral'
+  | 'reflexiones'
+  | 'moniciones'
+  | 'noticias';
+
+export type ReadingsSourceId = 'vatican_news' | 'dominicos' | 'arquidiocesis_gdl';
+
+export interface ReadingsSourceOption {
+  id: ReadingsSourceId;
+  name: string;
+  url: string;
+  scope: string;
+  editorialFocus: string;
+  euchologyFocus: string;
+}
+
+export type CelebrationRank =
+  | 'solemnidad'
+  | 'fiesta'
+  | 'memoria_obligatoria'
+  | 'memoria_libre'
+  | 'feria';
+
+export type LiturgicalColor = 'Blanco' | 'Rojo' | 'Verde' | 'Morado' | 'Rosa';
+
+export type CanonicalHour = 'oficio' | 'laudes' | 'intermedia' | 'visperas' | 'completas';
+
+export type TraditionFilter =
+  | 'Todas'
+  | 'Padres Apostólicos'
+  | 'Doctores de la Iglesia'
+  | 'Magisterio';
+
+export type NewsCategory =
+  | 'Todas'
+  | 'Vaticano'
+  | 'Iglesia en el Mundo'
+  | 'CEM'
+  | 'México';
+
+export interface LiturgicalDayInfo {
+  date: string; // YYYY-MM-DD
+  formattedDate: string;
+  weekdayName: string;
+  season: string;
+  weekLabel: string;
+  cycleSunday: 'A' | 'B' | 'C';
+  cycleWeekday: 'Año I' | 'Año II';
+  psalterWeek: 1 | 2 | 3 | 4;
+  defaultRank: CelebrationRank;
+  color: LiturgicalColor;
+  celebrationTitle: string;
+  cemNote: string;
+}
+
+export interface EuchologySet {
+  entradaAntiphon: string;
+  colecta: string;
+  sobreLasOfrendas: string;
+  prefacio: string;
+  comunionAntiphon: string;
+  despuesDeLaComunion: string;
+  bendicionSolemne?: string;
+  cemReference: string;
+}
+
+export interface PsalmEntry {
+  reference: string;
+  title: string;
+  antiphon: string;
+  stanzas: string[];
+  doxology: string;
+  tone: string;
+}
+
+export interface HourPreparation {
+  hour: CanonicalHour;
+  hourLabel: string;
+  openingVerse: string;
+  invitatory?: {
+    antiphon: string;
+    psalmTitle: string;
+    stanzas: string[];
+  };
+  hymn: {
+    title: string;
+    stanzas: string[];
+  };
+  psalms: PsalmEntry[];
+  shortReading: {
+    label: string;
+    citation: string;
+    paragraphs: string[];
+    responsory: string[];
+  };
+  patristicReading?: {
+    author: string;
+    work: string;
+    title: string;
+    paragraphs: string[];
+    responsory: string[];
+  };
+  teDeum?: {
+    title: string;
+    stanzas: string[];
+  };
+  canticle?: {
+    name: string;
+    reference: string;
+    antiphon: string;
+    stanzas: string[];
+    doxology: string;
+  };
+  preces: {
+    intro: string;
+    response: string;
+    intentions: string[];
+  };
+  lordsPrayer?: string[];
+  concludingPrayer: string;
+  blessingAndDismissal: string;
+  marianAntiphon?: {
+    title: string;
+    text: string;
+  };
+  rubricSuggestion: string;
+}
+
+export interface ReadingPassage {
+  id: string;
+  label: string;
+  citation: string;
+  title: string;
+  paragraphs: string[];
+  response?: string;
+  stanzas?: string[];
+}
+
+export interface DailyReadings {
+  optionLabel: string;
+  primeraLectura: ReadingPassage;
+  salmoResponsorial: ReadingPassage;
+  segundaLectura?: ReadingPassage;
+  aclamacion: string;
+  evangelio: ReadingPassage;
+  euchologyNote: string;
+}
+
+export interface PatristicReflection {
+  id: string;
+  tradition: Exclude<TraditionFilter, 'Todas'>;
+  author: string;
+  eraOrRole: string;
+  title: string;
+  sourceWork: string;
+  quote: string;
+  reflection: string;
+  pastoralApplication: string;
+}
+
+export interface JaculatoriaOption {
+  id: string;
+  text: string;
+  euchologySource: string;
+  moment: 'Mañana' | 'Mediodía' | 'Tarde' | 'Noche';
+}
+
+export interface SaintEntry {
+  name: string;
+  title: string;
+  rankLabel: string;
+  century: string;
+  patronage: string;
+  biography: string;
+  spiritualQuote: string;
+  isMexicanOrCEM: boolean;
+}
+
+export interface MonicionesSet {
+  occasion: string;
+  entrada: string;
+  lecturas: string;
+  evangelio: string;
+  rubricTip: string;
+}
+
+export interface NewsItem {
+  id: string;
+  category: Exclude<NewsCategory, 'Todas'>;
+  title: string;
+  date: string;
+  sourceName: string;
+  sourceUrl: string;
+  bullets: string[];
+  imagePath?: string;
+  imageAlt?: string;
+}
+
+export interface SavedPreparation {
+  id: string;
+  savedAt: string;
+  date: string;
+  celebrationTitle: string;
+  rank: CelebrationRank;
+  color: LiturgicalColor;
+  hour: CanonicalHour;
+  readingsVariant: 'feria' | 'propio_santo';
+  occasion: string;
+  selectedJaculatoria: string;
+  customNotes: string;
+  euchologyColecta: string;
+  precesCustom: string[];
+  moniciones: MonicionesSet;
+}
+
+export interface DailyLiturgyBundle {
+  day: LiturgicalDayInfo;
+  euchology: EuchologySet;
+  readingsFeria: DailyReadings;
+  readingsPropio: DailyReadings;
+  jaculatorias: JaculatoriaOption[];
+  saints: SaintEntry[];
+  reflections: PatristicReflection[];
+  defaultMoniciones: MonicionesSet;
+  news: NewsItem[];
+}

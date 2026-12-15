@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  adaptMonicionesLocally,
+  buildDailyLiturgyBundle,
+  buildEuchologyForDay,
+  buildHourPreparation,
+  buildReadingsSourcesForDate,
+  computeEasterSunday,
+  computeLiturgicalDay,
+  extractJaculatoriasFromEuchology,
+  formatIsoDate,
+  formatPreparationAsText,
+} from './liturgyEngine';
+
+test('computeEasterSunday calculates known Easter dates accurately', () => {
+  assert.equal(formatIsoDate(computeEasterSunday(2025)), '2025-04-20');
+  assert.equal(formatIsoDate(computeEasterSunday(2026)), '2026-04-05');
+  assert.equal(formatIsoDate(computeEasterSunday(2027)), '2027-03-28');
+});
+
+test('computeLiturgicalDay identifies CEM Mexican feasts and Advent seasons', () => {
+  const guadalupe = computeLiturgicalDay('2026-12-12');
+  assert.equal(guadalupe.defaultRank, 'solemnidad');
+  assert.equal(guadalupe.color, 'Blanco');
+  assert.match(guadalupe.celebrationTitle, /Guadalupe/i);
+
+  const sanFelipe = computeLiturgicalDay('2026-02-05');
+  assert.equal(sanFelipe.defaultRank, 'fiesta');
+  assert.equal(sanFelipe.color, 'Rojo');
+  assert.match(sanFelipe.celebrationTitle, /Felipe de Jesús/i);
+
+  const nov15 = computeLiturgicalDay('2026-11-15');
+  assert.equal(nov15.cycleSunday, 'A');
+
+  const dec15 = computeLiturgicalDay('2026-12-15');
+  assert.equal(dec15.season, 'Adviento');
+  assert.equal(dec15.color, 'Morado');
+  assert.equal(dec15.cycleSunday, 'B');
+  assert.equal(dec15.cycleWeekday, 'Año I');
+});
+
+test('buildHourPreparation outputs complete canonical hours with full psalms, canticles, Te Deum, and Marian antiphon', () => {
+  const day = computeLiturgicalDay('2026-12-15');
+  const euchology = buildEuchologyForDay(day, 'solemnidad');
+
+  const office = buildHourPreparation(day, 'oficio', 'solemnidad', euchology);
+  assert.ok(office.invitatory && office.invitatory.stanzas.length >= 5);
+  assert.ok(office.hymn.stanzas.length >= 3);
+  assert.equal(office.psalms.length, 3);
+  assert.ok(office.psalms.every((p) => p.stanzas.length >= 3 && p.doxology.length > 0));
+  assert.ok(office.patristicReading && office.patristicReading.paragraphs.length >= 3);
+  assert.ok(office.teDeum && office.teDeum.stanzas.length >= 5);
+
+  const laudes = buildHourPreparation(day, 'laudes', 'feria', euchology);
+  assert.ok(laudes.canticle && laudes.canticle.stanzas.length >= 4);
+  assert.ok(laudes.lordsPrayer && laudes.lordsPrayer.length === 2);
+
+  const completas = buildHourPreparation(day, 'completas', 'feria', euchology);
+  assert.ok(completas.canticle && completas.canticle.name.includes('Nunc Dimittis'));
+  assert.ok(completas.marianAntiphon && completas.marianAntiphon.text.length > 40);
+});
+
+test('buildDailyLiturgyBundle includes complete readings and 5 non-repeating news items per category', () => {
+  const bundle = buildDailyLiturgyBundle('2026-12-15');
+
+  assert.ok(bundle.readingsFeria.primeraLectura.paragraphs.length >= 3);
+  assert.ok((bundle.readingsFeria.salmoResponsorial.stanzas?.length ?? 0) >= 3);
+  assert.ok(bundle.readingsFeria.evangelio.paragraphs.length >= 3);
+
+  const byCategory = {
+    Vaticano: bundle.news.filter((n) => n.category === 'Vaticano'),
+    'Iglesia en el Mundo': bundle.news.filter((n) => n.category === 'Iglesia en el Mundo'),
+    CEM: bundle.news.filter((n) => n.category === 'CEM'),
+    México: bundle.news.filter((n) => n.category === 'México'),
+  };
+
+  assert.equal(byCategory.Vaticano.length, 5);
+  assert.equal(byCategory['Iglesia en el Mundo'].length, 5);
+  assert.equal(byCategory.CEM.length, 5);
+  assert.equal(byCategory.México.length, 5);
+
+  const titles = bundle.news.map((n) => n.title.toLowerCase().trim());
+  assert.equal(new Set(titles).size, 20, 'Todas las noticias deben ser únicas sin repetirse');
+
+  // Verify Mexico general news is distinct from CEM
+  const cemText = byCategory.CEM.map((n) => n.title).join(' ');
+  const mexText = byCategory.México.map((n) => n.title).join(' ');
+  assert.doesNotMatch(mexText, /\b(episcopado|cem|guadalupano|seminarios)\b/i);
+  assert.match(cemText, /CEM|Obispos|Seminarios|Cáritas|Liturgia/i);
+});
+
+test('extractJaculatoriasFromEuchology returns four moment-tagged prayers', () => {
+  const day = computeLiturgicalDay('2026-12-12');
+  const euchology = buildEuchologyForDay(day, 'solemnidad');
+  const jaculatorias = extractJaculatoriasFromEuchology(day, euchology);
+
+  assert.equal(jaculatorias.length, 4);
+  assert.deepEqual(
+    jaculatorias.map((j) => j.moment),
+    ['Mañana', 'Mediodía', 'Tarde', 'Noche']
+  );
+});
+
+test('adaptMonicionesLocally adapts to aniversario sacerdotal and custom context', () => {
+  const bundle = buildDailyLiturgyBundle('2026-12-15');
+  const adapted = adaptMonicionesLocally(
+    bundle.day,
+    bundle.readingsFeria,
+    'Aniversario sacerdotal',
+    '25 años del P. José María'
+  );
+
+  assert.match(adapted.entrada, /aniversario sacerdotal/i);
+  assert.match(adapted.entrada, /25 años del P\. José María/);
+  assert.match(adapted.evangelio, /Mt 21, 28-32/);
+});
+
+test('formatPreparationAsText outputs clean printable liturgical sheet', () => {
+  const bundle = buildDailyLiturgyBundle('2026-12-15');
+  const text = formatPreparationAsText({
+    id: 'prep-1',
+    savedAt: '2026-12-15T10:00:00Z',
+    date: bundle.day.date,
+    celebrationTitle: bundle.day.celebrationTitle,
+    rank: 'feria',
+    color: bundle.day.color,
+    hour: 'laudes',
+    readingsVariant: 'feria',
+    occasion: 'Celebración ordinaria',
+    selectedJaculatoria: bundle.jaculatorias[0].text,
+    customNotes: 'Cantar himno en tono 1',
+    euchologyColecta: bundle.euchology.colecta,
+    precesCustom: ['Por las vocaciones'],
+    moniciones: bundle.defaultMoniciones,
+  });
+
+  assert.match(text, /SEMINARISTA AL DÍA/);
+  assert.match(text, /LAUDES/);
+  assert.match(text, /Cantar himno en tono 1/);
+});
+
+test('buildReadingsSourcesForDate formats Vatican News date URL and returns exact source links', () => {
+  const sources = buildReadingsSourcesForDate('2026-12-20');
+  assert.equal(sources.length, 3);
+  assert.equal(sources[0].url, 'https://www.vaticannews.va/es/evangelio-de-hoy/2026/12/20.html');
+  assert.equal(sources[1].url, 'https://www.dominicos.org/predicacion/evangelio-del-dia/hoy/');
+  assert.equal(sources[2].url, 'https://arquidiocesisgdl.org/lectura_dia.php');
+});
