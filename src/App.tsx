@@ -8,6 +8,7 @@ import {
   formatPreparationAsText,
 } from './lib/liturgyEngine';
 import type {
+  AngelusEntry,
   AppRoute,
   CanonicalHour,
   CelebrationRank,
@@ -24,6 +25,7 @@ import { LiturgicalHero } from './components/LiturgicalHero';
 import { LiturgyHoursWorkbench } from './components/LiturgyHoursWorkbench';
 import { ReadingsSection } from './components/ReadingsSection';
 import { SantoralSection } from './components/SantoralSection';
+import { AngelusSection } from './components/AngelusSection';
 import { ReflectionsAndJaculatorias } from './components/ReflectionsAndJaculatorias';
 import { MonicionesSection } from './components/MonicionesSection';
 import { NewsSection } from './components/NewsSection';
@@ -37,6 +39,7 @@ const VALID_ROUTES: AppRoute[] = [
   'liturgia',
   'lecturas',
   'santoral',
+  'angelus',
   'reflexiones',
   'moniciones',
   'noticias',
@@ -71,6 +74,7 @@ const MOBILE_TABS: Array<{ route: AppRoute; label: string }> = [
   { route: 'liturgia', label: 'Liturgia' },
   { route: 'lecturas', label: 'Lecturas' },
   { route: 'santoral', label: 'Santoral' },
+  { route: 'angelus', label: 'Ángelus' },
   { route: 'reflexiones', label: 'Reflexiones' },
   { route: 'moniciones', label: 'Moniciones' },
   { route: 'noticias', label: 'Noticias' },
@@ -138,6 +142,11 @@ export default function App() {
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsError, setNewsError] = useState<string | null>(null);
 
+  // Angelus state
+  const [angelusEntries, setAngelusEntries] = useState<AngelusEntry[]>(bundle.angelusEntries);
+  const [angelusLoading, setAngelusLoading] = useState(false);
+  const [angelusError, setAngelusError] = useState<string | null>(null);
+
   // Saved preparations state
   const [savedPreparations, setSavedPreparations] = useState<SavedPreparation[]>(() =>
     readSavedPreparations()
@@ -174,6 +183,8 @@ export default function App() {
     setLiveLiturgySources([]);
     setLiveLiturgyError(null);
     setNewsItems(bundle.news);
+    setAngelusEntries(bundle.angelusEntries);
+    setAngelusError(null);
     const nextOccasion =
       bundle.day.defaultRank === 'solemnidad'
         ? 'Solemnidad'
@@ -375,6 +386,30 @@ export default function App() {
     }
   };
 
+  const handleRefreshLiveAngelus = async () => {
+    setAngelusLoading(true);
+    setAngelusError(null);
+    try {
+      const res = await fetch('/api/angelus', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: bundle.day.date, season: bundle.day.season }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAngelusError(data.error || 'No se pudo consultar el Ángelus en vivo.');
+      } else if (Array.isArray(data.entries) && data.entries.length > 0) {
+        setAngelusEntries(data.entries);
+      } else {
+        setAngelusError('No se obtuvieron entradas del Ángelus en este intento.');
+      }
+    } catch {
+      setAngelusError('Error de conexión al consultar el Ángelus.');
+    } finally {
+      setAngelusLoading(false);
+    }
+  };
+
   const buildCurrentPreparationRecord = (): SavedPreparation => ({
     id: `prep-${Date.now()}`,
     savedAt: new Date().toISOString(),
@@ -446,10 +481,10 @@ export default function App() {
         onOpenSaved={() => setDrawerOpen(true)}
       />
 
-      {/* Mobile section navigation bar below sticky header */}
+      {/* Mobile/Tablet section navigation bar below sticky header */}
       <nav
         aria-label="Navegación móvil de secciones"
-        className="md:hidden bg-white border-b border-stone-200 px-3.5 py-2 flex items-center gap-3.5 overflow-x-auto text-xs font-medium text-stone-600 no-print"
+        className="lg:hidden bg-white border-b border-stone-200 px-3.5 py-2 flex items-center gap-3.5 overflow-x-auto text-xs font-medium text-stone-600 no-print"
       >
         {MOBILE_TABS.map((tab) => {
           const isActive = currentRoute === tab.route;
@@ -487,7 +522,6 @@ export default function App() {
             liveLiturgySummary={liveLiturgySummary}
             liveLiturgySources={liveLiturgySources}
             liveLiturgyError={liveLiturgyError}
-            onNavigate={navigateTo}
           />
         )}
 
@@ -534,6 +568,17 @@ export default function App() {
             onDateChange={setSelectedDate}
             saints={bundle.saints}
             euchology={euchology}
+            onBackHome={() => navigateTo('inicio')}
+          />
+        )}
+
+        {currentRoute === 'angelus' && (
+          <AngelusSection
+            day={bundle.day}
+            entries={angelusEntries}
+            onRefreshLiveAngelus={handleRefreshLiveAngelus}
+            angelusLoading={angelusLoading}
+            angelusError={angelusError}
             onBackHome={() => navigateTo('inicio')}
           />
         )}
@@ -637,6 +682,16 @@ export default function App() {
               className="hover:text-stone-900 underline underline-offset-4"
             >
               Santoral
+            </a>
+            <a
+              href="#/angelus"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('angelus');
+              }}
+              className="hover:text-stone-900 underline underline-offset-4"
+            >
+              Ángelus
             </a>
             <a
               href="#/moniciones"

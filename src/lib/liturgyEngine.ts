@@ -1,4 +1,5 @@
 import type {
+  AngelusEntry,
   CanonicalHour,
   CelebrationRank,
   DailyLiturgyBundle,
@@ -20,6 +21,7 @@ import {
   buildCompleteHourPreparation,
 } from '../data/liturgyTexts';
 import { buildCuratedNews } from '../data/newsSeed';
+import { buildAngelusEntriesForDay } from '../data/angelusSeed';
 
 const WEEKDAYS_ES = [
   'Domingo',
@@ -803,6 +805,10 @@ export function buildDefaultNews(day: LiturgicalDayInfo): NewsItem[] {
   return buildCuratedNews(day);
 }
 
+export function buildAngelusForDay(day: LiturgicalDayInfo): AngelusEntry[] {
+  return buildAngelusEntriesForDay(day);
+}
+
 export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
   const day = computeLiturgicalDay(dateStr);
   const euchology = buildEuchologyForDay(day);
@@ -813,6 +819,7 @@ export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
   const reflections = buildDailyReflections(day);
   const defaultMoniciones = adaptMonicionesLocally(day, readingsFeria, 'Celebración ferial ordinaria');
   const news = buildDefaultNews(day);
+  const angelusEntries = buildAngelusForDay(day);
 
   return {
     day,
@@ -824,6 +831,7 @@ export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
     reflections,
     defaultMoniciones,
     news,
+    angelusEntries,
   };
 }
 

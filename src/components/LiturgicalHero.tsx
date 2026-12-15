@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowRight,
   Calendar,
   Check,
   Copy,
@@ -8,7 +7,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type {
-  AppRoute,
   CelebrationRank,
   JaculatoriaOption,
   LiturgicalColor,
@@ -32,7 +30,6 @@ interface LiturgicalHeroProps {
   liveLiturgySummary: string | null;
   liveLiturgySources: Array<{ url: string; title?: string }>;
   liveLiturgyError: string | null;
-  onNavigate: (route: AppRoute) => void;
 }
 
 const RANK_LABELS: Record<CelebrationRank, string> = {
@@ -67,7 +64,6 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
   liveLiturgySummary,
   liveLiturgySources,
   liveLiturgyError,
-  onNavigate,
 }) => {
   return (
     <section id="inicio" className="bg-white">
@@ -200,8 +196,8 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
 
       {/* General Day Overview Hero */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="lg:col-span-7 flex flex-col justify-start">
             <div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium uppercase tracking-widest text-stone-500">
                 <span className="tabular-nums">{day.formattedDate}</span>
@@ -224,31 +220,6 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
               <p className="mt-4 text-base text-stone-600 leading-relaxed max-w-2xl">
                 {day.cemNote}
               </p>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('liturgia')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium text-stone-50 bg-stone-900 hover:bg-stone-800 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>Preparar Liturgia de las Horas</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('lecturas')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium text-stone-800 bg-white hover:bg-stone-50 border border-stone-300 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>Leer Palabra del Día</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('santoral')}
-                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium text-stone-800 bg-white hover:bg-stone-50 border border-stone-300 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>Santoral del Día</span>
-                </button>
-              </div>
             </div>
 
             {/* Jaculatoria del Día spotlight */}
@@ -295,17 +266,36 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
           </div>
 
           <div className="lg:col-span-5 flex flex-col">
-            <div className="flex-1 overflow-hidden border border-stone-200 bg-stone-100 rounded-sm">
-              <SafeImage
-                src="/src/assets/images/hero_liturgy_altar_1797355524288.jpg"
-                alt="Altar de capilla de seminario con Breviario Romano y Leccionario abiertos al alba"
-                className="w-full h-64 sm:h-72 lg:h-full object-cover"
-                fallbackTitle="Capilla del Seminario"
-              />
-            </div>
-            <p className="mt-2 font-serif italic text-xs text-stone-500">
-              Fig. 1 — Liturgia de las Horas y Leccionario preparados en la capilla del seminario.
-            </p>
+            <figure className="border border-stone-200 bg-[#FAFAF9] rounded-sm p-3 sm:p-4">
+              <div className="aspect-[3/4] w-full overflow-hidden border border-stone-200 bg-stone-100 rounded-sm">
+                <SafeImage
+                  src="/src/assets/images/sacred_baroque_artwork_1797357890976.jpg"
+                  alt="Obra de arte eclesial: La Anunciación del Señor en estilo barroco novohispano, óleo sobre lienzo"
+                  className="w-full h-full object-cover"
+                  fallbackTitle="Obra de Arte Eclesial"
+                />
+              </div>
+
+              <figcaption className="mt-3 pt-3 border-t border-stone-200 space-y-2">
+                <p className="font-serif text-lg font-semibold text-stone-950 leading-snug">
+                  La Anunciación del Señor (El «Fiat» de María)
+                </p>
+                <dl className="grid grid-cols-1 gap-y-1 text-xs text-stone-600">
+                  <div>
+                    <dt className="inline font-semibold text-stone-800">Estilo y técnica: </dt>
+                    <dd className="inline">Arte sacro barroco novohispano · Óleo sobre lienzo con claroscuro dorado.</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-stone-800">Iconografía: </dt>
+                    <dd className="inline">El Arcángel San Gabriel con azucenas de pureza anuncia el misterio bajo la luz del Espíritu Santo; María ora ante el atril de las Escrituras.</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-stone-800">Sentido litúrgico: </dt>
+                    <dd className="inline">Contemplación de la disponibilidad sacerdotal y escucha fiel de la Palabra («Hágase en mí según tu palabra»).</dd>
+                  </div>
+                </dl>
+              </figcaption>
+            </figure>
           </div>
         </div>
       </div>

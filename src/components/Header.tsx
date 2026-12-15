@@ -12,6 +12,7 @@ const NAV_ITEMS: Array<{ route: AppRoute; label: string; hash: string }> = [
   { route: 'liturgia', label: 'Liturgia', hash: '#/liturgia' },
   { route: 'lecturas', label: 'Lecturas', hash: '#/lecturas' },
   { route: 'santoral', label: 'Santoral', hash: '#/santoral' },
+  { route: 'angelus', label: 'Ángelus', hash: '#/angelus' },
   { route: 'reflexiones', label: 'Reflexiones', hash: '#/reflexiones' },
   { route: 'moniciones', label: 'Moniciones', hash: '#/moniciones' },
   { route: 'noticias', label: 'Noticias', hash: '#/noticias' },
@@ -40,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         <nav
           aria-label="Secciones principales"
-          className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium text-stone-600"
+          className="hidden lg:flex items-center gap-5 text-sm font-medium text-stone-600"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.route;

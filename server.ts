@@ -423,6 +423,88 @@ async function createServer() {
     }
   });
 
+  // Live grounded Pope Angelus / Regina Caeli synthesis by concrete points
+  app.post('/api/angelus', async (req, res) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'No hay clave de Gemini configurada en el servidor (Settings > Secrets) para consultar el Ángelus más reciente en vivo.',
+      });
+      return;
+    }
+
+    const { date, season } = req.body ?? {};
+    const isEaster = season === 'Pascua' || season === 'Tiempo Pascual';
+
+    try {
+      const prompt = [
+        `Busca en vatican.va y vaticannews.va/es el ${isEaster ? 'Regina Caeli' : 'Ángelus'} más reciente del Papa alrededor de ${date || 'hoy'}.`,
+        `Responde ÚNICAMENTE con un JSON válido con el arreglo "entries" (2 a 3 entregas recientes, siendo la primera la más reciente) con esta forma:`,
+        `{"entries":[{"dateLabel":"...","liturgicalOccasion":"...","title":"...","popeName":"Santo Padre","summaryBullets":["punto concreto 1","punto concreto 2","punto concreto 3","punto concreto 4"],"keyQuote":"...","prayerIntention":"...","sourceName":"Vatican News / Santa Sede","sourceUrl":"https://...","isReginaCaeli":${isEaster}}]}`,
+        `Cada entrada debe tener una pequeña síntesis clara de 3 a 5 puntos concretos en español, cita breve fiel y URL real de la fuente oficial.`,
+      ].join('\n');
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: prompt,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+
+      const citations = extractUrlCitations(
+        interaction as Parameters<typeof extractUrlCitations>[0]
+      );
+      const parsed = safeParseJson<{
+        entries?: Array<{
+          dateLabel?: string;
+          liturgicalOccasion?: string;
+          title?: string;
+          popeName?: string;
+          summaryBullets?: string[];
+          keyQuote?: string;
+          prayerIntention?: string;
+          sourceName?: string;
+          sourceUrl?: string;
+          isReginaCaeli?: boolean;
+        }>;
+      }>(interaction.output_text);
+
+      if (!parsed?.entries?.length) {
+        res.status(502).json({
+          error: 'No se pudo obtener una síntesis estructurada del Ángelus en este intento.',
+        });
+        return;
+      }
+
+      const entries = parsed.entries.map((item, idx) => ({
+        id: `live-angelus-${idx}-${Date.now()}`,
+        dateLabel: item.dateLabel || date || 'Reciente',
+        liturgicalOccasion: item.liturgicalOccasion || 'Plaza de San Pedro',
+        title: item.title || 'Ángelus del Santo Padre',
+        popeName: item.popeName || 'Santo Padre',
+        summaryBullets:
+          Array.isArray(item.summaryBullets) && item.summaryBullets.length > 0
+            ? item.summaryBullets
+            : ['Síntesis dominical consultada en fuentes oficiales del Vaticano.'],
+        keyQuote: item.keyQuote || '«La Palabra de Dios ilumina el camino diario de la Iglesia.»',
+        prayerIntention:
+          item.prayerIntention || 'Por la paz en el mundo y las necesidades de la Iglesia.',
+        sourceName: item.sourceName || 'Vatican News (Español)',
+        sourceUrl:
+          item.sourceUrl && item.sourceUrl.startsWith('http')
+            ? item.sourceUrl
+            : citations[idx]?.url || 'https://www.vaticannews.va/es/papa/angelus.html',
+        isReginaCaeli: Boolean(item.isReginaCaeli ?? isEaster),
+      }));
+
+      res.json({ entries, citations });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error al consultar el Ángelus en vivo.';
+      res.status(502).json({ error: message });
+    }
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

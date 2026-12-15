@@ -147,3 +147,14 @@ test('buildReadingsSourcesForDate formats Vatican News date URL and returns exac
   assert.equal(sources[1].url, 'https://www.dominicos.org/predicacion/evangelio-del-dia/hoy/');
   assert.equal(sources[2].url, 'https://arquidiocesisgdl.org/lectura_dia.php');
 });
+
+test('buildDailyLiturgyBundle includes Pope Angelus synthesis with concrete points and switches to Regina Caeli in Easter', () => {
+  const advent = buildDailyLiturgyBundle('2026-12-15');
+  assert.ok(advent.angelusEntries.length >= 2);
+  assert.ok(advent.angelusEntries[0].summaryBullets.length >= 3);
+  assert.equal(advent.angelusEntries[0].isReginaCaeli, false);
+
+  const easter = buildDailyLiturgyBundle('2026-04-12');
+  assert.equal(easter.angelusEntries[0].isReginaCaeli, true);
+  assert.match(easter.angelusEntries[0].title, /Regina Caeli/i);
+});

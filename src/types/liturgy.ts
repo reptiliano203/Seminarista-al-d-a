@@ -3,9 +3,24 @@ export type AppRoute =
   | 'liturgia'
   | 'lecturas'
   | 'santoral'
+  | 'angelus'
   | 'reflexiones'
   | 'moniciones'
   | 'noticias';
+
+export interface AngelusEntry {
+  id: string;
+  dateLabel: string;
+  liturgicalOccasion: string;
+  title: string;
+  popeName: string;
+  summaryBullets: string[];
+  keyQuote: string;
+  prayerIntention: string;
+  sourceName: string;
+  sourceUrl: string;
+  isReginaCaeli?: boolean;
+}
 
 export type ReadingsSourceId = 'vatican_news' | 'dominicos' | 'arquidiocesis_gdl';
 
@@ -227,4 +242,5 @@ export interface DailyLiturgyBundle {
   reflections: PatristicReflection[];
   defaultMoniciones: MonicionesSet;
   news: NewsItem[];
+  angelusEntries: AngelusEntry[];
 }
