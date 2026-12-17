@@ -16,6 +16,9 @@ interface ReadingsSectionProps {
   onSourceChange: (sourceId: ReadingsSourceId) => void;
   readings: DailyReadings;
   euchology: EuchologySet;
+  syncLoading?: boolean;
+  syncError?: string | null;
+  onRefreshSourceReadings?: () => void;
   onBackHome: () => void;
 }
 
@@ -27,6 +30,9 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
   onSourceChange,
   readings,
   euchology,
+  syncLoading = false,
+  syncError = null,
+  onRefreshSourceReadings,
   onBackHome,
 }) => {
   const sources = buildReadingsSourcesForDate(day.date);
@@ -263,6 +269,19 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onRefreshSourceReadings && readingsVariant === 'feria' && (
+                <button
+                  type="button"
+                  onClick={onRefreshSourceReadings}
+                  disabled={syncLoading}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-stone-900 bg-white hover:bg-stone-100 border border-stone-300 rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
+                  <span>
+                    {syncLoading ? 'Sincronizando lecturas...' : 'Sincronizar de fuente'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleConsultSelectedSource}
@@ -271,11 +290,37 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${sourceLoading ? 'animate-spin' : ''}`} />
                 <span>
-                  {sourceLoading ? 'Consultando fuente...' : 'Consultar fuente en vivo (IA)'}
+                  {sourceLoading ? 'Consultando fuente...' : 'Síntesis exegética (IA)'}
                 </span>
               </button>
             </div>
           </div>
+
+          {syncError && (
+            <div
+              role="status"
+              className="mt-3 px-4 py-2.5 border border-amber-200 bg-amber-50/70 text-amber-950 text-xs rounded-sm"
+            >
+              {syncError}
+            </div>
+          )}
+
+          {readings.sourceSyncNote && !syncError && (
+            <div className="mt-3 px-4 py-2.5 border border-stone-200 bg-white text-stone-700 text-xs rounded-sm flex flex-wrap items-center justify-between gap-2">
+              <span>{readings.sourceSyncNote}</span>
+              {readings.sourceUrl && (
+                <a
+                  href={readings.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-stone-900 hover:underline underline-offset-4"
+                >
+                  <span>Fuente verificada</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          )}
 
           {sourceError && (
             <div
@@ -322,7 +367,7 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
           {/* Complete Daily Readings Column */}
           <div className="lg:col-span-7">
             <p className="text-xs text-stone-500">
-              {readings.optionLabel} · Fuente seleccionada: {activeSource.name}
+              {readings.optionLabel} · Fuente seleccionada: {readings.sourceName || activeSource.name}
             </p>
 
             <div className="mt-6 space-y-8 divide-y divide-stone-200">
@@ -444,6 +489,31 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
                   </article>
                 </>
               )}
+              {readings.sourceReflectionParagraphs &&
+                readings.sourceReflectionParagraphs.length > 0 && (
+                  <article className="pt-6">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+                        Comentario de la fuente seleccionada
+                      </span>
+                      {readings.sourceReflectionAuthor && (
+                        <span className="text-xs text-stone-500">
+                          {readings.sourceReflectionAuthor}
+                        </span>
+                      )}
+                    </div>
+                    {readings.sourceReflectionTitle && (
+                      <h2 className="mt-2 font-serif text-xl font-semibold text-stone-950">
+                        {readings.sourceReflectionTitle}
+                      </h2>
+                    )}
+                    <div className="mt-3 space-y-3 text-sm sm:text-base text-stone-700 leading-relaxed max-w-prose">
+                      {readings.sourceReflectionParagraphs.map((p, idx) => (
+                        <p key={`src-ref-${idx}`}>{p}</p>
+                      ))}
+                    </div>
+                  </article>
+                )}
             </div>
           </div>
 

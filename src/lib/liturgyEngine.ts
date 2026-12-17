@@ -73,8 +73,11 @@ export const OFFICIAL_LITURGY_SOURCES = [
 export function buildReadingsSourcesForDate(dateStr: string): ReadingsSourceOption[] {
   const parsed = parseLocalDate(dateStr);
   const yyyy = parsed.getFullYear();
-  const mm = String(parsed.getMonth() + 1).padStart(2, '0');
-  const dd = String(parsed.getDate()).padStart(2, '0');
+  const monthNum = parsed.getMonth() + 1;
+  const dayNum = parsed.getDate();
+  const mm = String(monthNum).padStart(2, '0');
+  const dd = String(dayNum).padStart(2, '0');
+  const dow = parsed.getDay();
 
   return [
     {
@@ -90,7 +93,10 @@ export function buildReadingsSourcesForDate(dateStr: string): ReadingsSourceOpti
     {
       id: 'dominicos',
       name: 'Dominicos — Evangelio del día',
-      url: 'https://www.dominicos.org/predicacion/evangelio-del-dia/hoy/',
+      url:
+        dow === 0
+          ? `https://www.dominicos.org/predicacion/homilia/${dayNum}-${monthNum}-${yyyy}/lecturas/`
+          : `https://www.dominicos.org/predicacion/evangelio-del-dia/${dayNum}-${monthNum}-${yyyy}/`,
       scope: 'Predicación y comentario bíblico',
       editorialFocus:
         'Ofrece las lecturas completas acompañadas de una pauta exegética y teológica de la Orden de Predicadores para preparar la homilía.',
@@ -100,7 +106,7 @@ export function buildReadingsSourcesForDate(dateStr: string): ReadingsSourceOpti
     {
       id: 'arquidiocesis_gdl',
       name: 'Arquidiócesis de Guadalajara',
-      url: 'https://arquidiocesisgdl.org/lectura_dia.php',
+      url: `https://arquidiocesisgdl.org/lectura_dia${dayNum}.php`,
       scope: 'Leccionario y calendario mexicano (CEM)',
       editorialFocus:
         'Proporciona las lecturas conforme al Leccionario utilizado en México, integrando las memorias y fiestas propias del calendario de la CEM.',
@@ -843,7 +849,7 @@ export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
 
 export function formatPreparationAsText(prep: SavedPreparation): string {
   const lines = [
-    `SEMINARISTA AL DÍA — HOJA LITÚRGICA PREPARADA`,
+    `SEMI AL DÍA — HOJA LITÚRGICA PREPARADA`,
     `Fecha: ${prep.date}`,
     `Celebración: ${prep.celebrationTitle}`,
     `Grado: ${prep.rank.toUpperCase()} | Color litúrgico: ${prep.color}`,

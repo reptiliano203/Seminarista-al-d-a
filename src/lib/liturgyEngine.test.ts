@@ -135,17 +135,30 @@ test('formatPreparationAsText outputs clean printable liturgical sheet', () => {
     moniciones: bundle.defaultMoniciones,
   });
 
-  assert.match(text, /SEMINARISTA AL DÍA/);
+  assert.match(text, /SEMI AL DÍA/);
   assert.match(text, /LAUDES/);
   assert.match(text, /Cantar himno en tono 1/);
 });
 
 test('buildReadingsSourcesForDate formats Vatican News date URL and returns exact source links', () => {
-  const sources = buildReadingsSourcesForDate('2026-12-20');
-  assert.equal(sources.length, 3);
-  assert.equal(sources[0].url, 'https://www.vaticannews.va/es/evangelio-de-hoy/2026/12/20.html');
-  assert.equal(sources[1].url, 'https://www.dominicos.org/predicacion/evangelio-del-dia/hoy/');
-  assert.equal(sources[2].url, 'https://arquidiocesisgdl.org/lectura_dia.php');
+  const sundaySources = buildReadingsSourcesForDate('2026-12-20');
+  assert.equal(sundaySources.length, 3);
+  assert.equal(
+    sundaySources[0].url,
+    'https://www.vaticannews.va/es/evangelio-de-hoy/2026/12/20.html'
+  );
+  assert.equal(
+    sundaySources[1].url,
+    'https://www.dominicos.org/predicacion/homilia/20-12-2026/lecturas/'
+  );
+  assert.equal(sundaySources[2].url, 'https://arquidiocesisgdl.org/lectura_dia20.php');
+
+  const weekdaySources = buildReadingsSourcesForDate('2026-12-16');
+  assert.equal(
+    weekdaySources[1].url,
+    'https://www.dominicos.org/predicacion/evangelio-del-dia/16-12-2026/'
+  );
+  assert.equal(weekdaySources[2].url, 'https://arquidiocesisgdl.org/lectura_dia16.php');
 });
 
 test('buildDailyLiturgyBundle includes Pope Angelus synthesis with concrete points and switches to Regina Caeli in Easter', () => {

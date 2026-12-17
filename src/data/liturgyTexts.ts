@@ -552,6 +552,151 @@ export function buildCompleteDailyReadings(
   }
 
   if (day.season === 'Adviento') {
+    const mmdd = day.date.slice(5);
+
+    if (mmdd === '12-16') {
+      return {
+        optionLabel: `Lecturas completas de la Feria (${day.weekLabel})`,
+        primeraLectura: {
+          id: 'feria-1216-1',
+          label: 'Primera Lectura',
+          citation: 'Is 45, 6-8. 18. 21-25',
+          title: 'Del libro del profeta Isaías — «Dejen, cielos, caer su rocío»',
+          paragraphs: [
+            '«Yo soy el Señor y no hay otro. Yo soy el artífice de la luz y el creador de las tinieblas, el autor de la felicidad y el hacedor de la desgracia; yo, el Señor, hago todo esto. Dejen, cielos, caer su rocío y que las nubes lluevan al justo; que la tierra se abra y haga germinar al salvador y que brote juntamente la justicia. Yo, el Señor, he creado todo esto».',
+            'Esto dice el Señor, el que creó los cielos, el mismo Dios que plasmó y consolidó la tierra; él no la hizo para que quedara vacía, sino para que fuera habitada: «Yo soy el Señor y no hay otro. Fuera de mí no hay otro Dios. Soy un Dios justo y salvador y no hay otro fuera de mí.',
+            'Vuélvanse a mí y serán salvados, pueblos todos de la tierra, porque yo soy Dios y no hay otro. Ante mí se doblará toda rodilla y por mí jurará toda lengua, diciendo: "Sólo el Señor es justo y poderoso". Gracias al Señor, triunfarán gloriosamente todos los descendientes de Israel».',
+          ],
+        },
+        salmoResponsorial: {
+          id: 'feria-1216-salmo',
+          label: 'Salmo Responsorial',
+          citation: 'Salmo 84 (85), 9ab-10. 11-12. 13-14',
+          title: 'Salmo 84 — Está ya cerca nuestra salvación',
+          response: 'R/. ¡Dejen, cielos, caer su rocío y que las nubes lluevan al justo!',
+          paragraphs: [],
+          stanzas: [
+            'Escucharé las palabras del Señor, palabras de paz para su pueblo santo. Está ya cerca nuestra salvación y la gloria del Señor habitará en la tierra.',
+            'La misericordia y la verdad se encontraron, la justicia y la paz se besaron, la fidelidad brotó en la tierra y la justicia vino del cielo.',
+            'Cuando el Señor nos muestre su bondad, nuestra tierra producirá su fruto. La justicia le abrirá camino al Señor e irá siguiendo sus pisadas.',
+          ],
+        },
+        aclamacion:
+          'Aleluya, aleluya. Levanta tu voz para anunciar la buena nueva: ya viene el Señor, nuestro Dios, con todo su poder. Aleluya.',
+        evangelio: {
+          id: 'feria-1216-ev',
+          label: 'Santo Evangelio',
+          citation: 'Lc 7, 19-23',
+          title: 'Del santo Evangelio según san Lucas — «Vayan a contarle a Juan lo que han visto y oído»',
+          paragraphs: [
+            'En aquel tiempo, Juan envió a dos de sus discípulos a preguntar a Jesús: «¿Eres tú el que ha de venir o tenemos que esperar a otro?» Cuando llegaron a donde estaba Jesús, le dijeron: «Juan el Bautista nos ha mandado a preguntarte si eres tú el que ha de venir o tenemos que esperar a otro».',
+            'En aquel momento, Jesús curó a muchos de varias enfermedades y dolencias y de espíritus malignos, y a muchos ciegos les concedió la vista.',
+            'Después contestó a los enviados: «Vayan a contarle a Juan lo que han visto y oído: los ciegos ven, los cojos andan, los leprosos quedan limpios, los sordos oyen, los muertos resucitan y a los pobres se les anuncia el Evangelio. Dichoso el que no se escandalice de mí».',
+          ],
+        },
+        euchologyNote: `Sugerencia CEM: Emplear la Oración Colecta propia del 16 de diciembre (${day.weekLabel}), unida al Prefacio de Adviento I o II.`,
+      };
+    }
+
+    if (mmdd === '12-17') {
+      return {
+        optionLabel: `Lecturas completas de la Feria Mayor (${day.celebrationTitle})`,
+        primeraLectura: {
+          id: 'feria-1217-1',
+          label: 'Primera Lectura',
+          citation: 'Gn 49, 2. 8-10',
+          title: 'Del libro del Génesis — El cetro no se apartará de Judá',
+          paragraphs: [
+            'En aquellos días, Jacob llamó a sus hijos y les dijo: «Reúnanse y escuchen, hijos de Jacob; escuchen a Israel, su padre.',
+            'A ti, Judá, te alabarán tus hermanos; pondrás tu mano sobre el cuello de tus enemigos, y los hijos de tu padre se inclinarán ante ti. Judá es un cachorro de león; de la presa has vuelto, hijo mío. Se agacha y se tiende como león o como leona: ¿quién se atreverá a despertarlo?',
+            'No se apartará de Judá el cetro ni el bastón de mando de entre sus pies, hasta que venga aquel a quien le pertenece, a quien rendirán homenaje las naciones».',
+          ],
+        },
+        salmoResponsorial: {
+          id: 'feria-1217-salmo',
+          label: 'Salmo Responsorial',
+          citation: 'Salmo 71 (72), 1-2. 3-4ab. 7-8. 17',
+          title: 'Salmo 71 — Que en sus días florezca la justicia',
+          response: 'R/. Ven, Señor, rey de justicia y de paz.',
+          paragraphs: [],
+          stanzas: [
+            'Dios mío, confía tu juicio al rey, tu justicia al hijo de reyes, para que rija a tu pueblo con justicia, a tus humildes con rectitud.',
+            'Que en sus días florezca la justicia y la paz abunde eternamente. Que domine de mar a mar, del Gran Río al confín de la tierra.',
+            'Que su nombre sea eterno y su fama dure como el sol; que él sea la bendición de todos los pueblos y lo proclamen dichoso todas las naciones.',
+          ],
+        },
+        aclamacion:
+          'Aleluya, aleluya. Oh Sabiduría, que brotaste de los labios del Altísimo: ven a enseñarnos el camino de la prudencia. Aleluya.',
+        evangelio: {
+          id: 'feria-1217-ev',
+          label: 'Santo Evangelio',
+          citation: 'Mt 1, 1-17',
+          title: 'Genealogía de Jesucristo, hijo de David, hijo de Abrahán',
+          paragraphs: [
+            'Libro de la genealogía de Jesucristo, hijo de David, hijo de Abrahán: Abrahán engendró a Isaac, Isaac a Jacob, Jacob a Judá y a sus hermanos.',
+            'Salmón engendró de Rahab a Booz; Booz engendró de Rut a Obed; Obed a Jesé, y Jesé engendró al rey David. David engendró a Salomón de la que fue mujer de Urías.',
+            'Jacob engendró a José, el esposo de María, de la cual nació Jesús, llamado Cristo. Así que las generaciones desde Abrahán hasta David fueron catorce; desde David hasta la deportación a Babilonia, catorce; y desde la deportación a Babilonia hasta Cristo, catorce.',
+          ],
+        },
+        euchologyNote: `Sugerencia CEM: Feria Mayor de Adviento (17 de diciembre, Antífona "O Sapientia"). Se utiliza el Prefacio de Adviento II.`,
+      };
+    }
+
+    if (mmdd === '12-20') {
+      return {
+        optionLabel: `Lecturas del IV Domingo de Adviento (${day.cycleSunday})`,
+        primeraLectura: {
+          id: 'dom-1220-1',
+          label: 'Primera Lectura',
+          citation: '2 Sam 7, 1-5. 8b-12. 14a. 16',
+          title: 'Del segundo libro de Samuel — La promesa del reino eterno de David',
+          paragraphs: [
+            'Tan pronto como el rey David se instaló en su palacio y el Señor le concedió descanso de todos sus enemigos, dijo al profeta Natán: «Mira, yo habito en una casa de cedro, mientras el arca de Dios habita en una tienda de campaña».',
+            'Aquella noche vino la palabra del Señor a Natán: «Ve y dile a mi siervo David: Así dice el Señor: Yo te saqué de los apriscos, de andar tras las ovejas, para que fueras jefe de mi pueblo Israel.',
+            'Cuando se cumplan tus días y reposes con tus padres, suscitaré un descendiente tuyo después de ti, salido de tus entrañas, y consolidaré su reino. Tu casa y tu reino durarán por siempre en mi presencia, y tu trono permanecerá eternamente».',
+          ],
+        },
+        salmoResponsorial: {
+          id: 'dom-1220-salmo',
+          label: 'Salmo Responsorial',
+          citation: 'Salmo 88 (89), 2-3. 4-5. 27 y 29',
+          title: 'Salmo 88 — Proclamaré sin cesar la misericordia del Señor',
+          response: 'R/. Proclamaré sin cesar la misericordia del Señor.',
+          paragraphs: [],
+          stanzas: [
+            'Proclamaré sin cesar la misericordia del Señor, y daré a conocer que su fidelidad es eterna; pues el Señor ha dicho: «Mi amor es para siempre y mi lealtad más firme que los cielos».',
+            '«Un pacto he hecho con mi elegido, un juramento a mi siervo David: estableceré tu linaje para siempre y afirmaré tu trono por todas las edades».',
+            '«Él me invocará: "Tú eres mi Padre, mi Dios, la roca de mi salvación". Conservaré eternamente mi amor hacia él y mi alianza con él será inviolable».',
+          ],
+        },
+        segundaLectura: {
+          id: 'dom-1220-2',
+          label: 'Segunda Lectura',
+          citation: 'Rm 16, 25-27',
+          title: 'De la carta del apóstol san Pablo a los romanos — El misterio mantenido en secreto',
+          paragraphs: [
+            'Hermanos: Al que puede fortalecerlos según el Evangelio que yo predico y el anuncio de Jesucristo, conforme a la revelación del misterio mantenido en secreto durante siglos eternos,',
+            'pero manifestado ahora y dado a conocer por medio de las Escrituras proféticas, según el mandato del Dios eterno, a todas las naciones para que respondan con la obediencia de la fe:',
+            'a Dios, único sabio, por Jesucristo, sea la gloria por los siglos de los siglos. Amén.',
+          ],
+        },
+        aclamacion:
+          'Aleluya, aleluya. Aquí está la esclava del Señor; hágase en mí según tu palabra. Aleluya.',
+        evangelio: {
+          id: 'dom-1220-ev',
+          label: 'Santo Evangelio',
+          citation: 'Lc 1, 26-38',
+          title: 'La Anunciación del Señor a la Virgen María',
+          paragraphs: [
+            'En aquel tiempo, el ángel Gabriel fue enviado por Dios a una ciudad de Galilea, llamada Nazaret, a una virgen desposada con un varón de la estirpe de David, llamado José. La virgen se llamaba María.',
+            'Entró el ángel a donde ella estaba y le dijo: «Alégrate, llena de gracia, el Señor está contigo». Ella se turbó al oír estas palabras y pensaba qué significaría aquel saludo. El ángel le dijo: «No temas, María, porque has hallado gracia delante de Dios: vas a concebir y a dar a luz un hijo y le pondrás por nombre Jesús».',
+            'Entonces dijo María: «He aquí la esclava del Señor; hágase en mí según tu palabra». Y el ángel se retiró de su presencia.',
+          ],
+        },
+        euchologyNote: `Sugerencia CEM: IV Domingo de Adviento. Se proclaman las tres lecturas (con Segunda Lectura de Romanos) y se reza el Credo.`,
+      };
+    }
+
     return {
       optionLabel: `Lecturas completas de la Feria (${day.weekLabel})`,
       primeraLectura: {

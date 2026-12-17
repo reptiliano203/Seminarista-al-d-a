@@ -163,6 +163,18 @@ export interface DailyReadings {
   aclamacion: string;
   evangelio: ReadingPassage;
   euchologyNote: string;
+  sourceId?: ReadingsSourceId;
+  sourceName?: string;
+  sourceUrl?: string;
+  sourceSyncNote?: string;
+  sourceReflectionTitle?: string;
+  sourceReflectionAuthor?: string;
+  sourceReflectionParagraphs?: string[];
+}
+
+export interface LiveReadingsResponse {
+  readings: DailyReadings;
+  euchologyPatch?: Partial<EuchologySet>;
 }
 
 export interface PatristicReflection {

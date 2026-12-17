@@ -13,6 +13,9 @@ import type {
   AppRoute,
   CanonicalHour,
   CelebrationRank,
+  DailyReadings,
+  EuchologySet,
+  LiveReadingsResponse,
   MonicionesSet,
   NewsCategory,
   NewsItem,
@@ -91,10 +94,19 @@ export default function App() {
   const [selectedHour, setSelectedHour] = useState<CanonicalHour>('laudes');
   const [readingsVariant, setReadingsVariant] = useState<'feria' | 'propio_santo'>('feria');
   const [readingsSourceId, setReadingsSourceId] = useState<ReadingsSourceId>('vatican_news');
+  const [liveReadings, setLiveReadings] = useState<DailyReadings | null>(null);
+  const [liveEuchologyPatch, setLiveEuchologyPatch] = useState<Partial<EuchologySet> | null>(null);
+  const [readingsSyncLoading, setReadingsSyncLoading] = useState(false);
+  const [readingsSyncError, setReadingsSyncError] = useState<string | null>(null);
+  const [readingsReloadNonce, setReadingsReloadNonce] = useState(0);
 
-  const euchology = useMemo(
+  const baseEuchology = useMemo(
     () => buildEuchologyForDay(bundle.day, selectedRank),
     [bundle.day, selectedRank]
+  );
+  const euchology = useMemo(
+    () => (liveEuchologyPatch ? { ...baseEuchology, ...liveEuchologyPatch } : baseEuchology),
+    [baseEuchology, liveEuchologyPatch]
   );
 
   const localArtwork = useMemo(
@@ -266,8 +278,73 @@ export default function App() {
     setCustomPreces(hourPrep.preces.intentions);
   }, [hourPrep.preces.intentions]);
 
+  // Synchronize daily readings automatically with the selected date & source
+  useEffect(() => {
+    if (readingsVariant !== 'feria') {
+      setLiveReadings(null);
+      setLiveEuchologyPatch(null);
+      setReadingsSyncLoading(false);
+      setReadingsSyncError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    setLiveReadings(null);
+    setLiveEuchologyPatch(null);
+    setReadingsSyncLoading(true);
+    setReadingsSyncError(null);
+
+    fetch('/api/readings/live', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        date: bundle.day.date,
+        sourceId: readingsSourceId,
+        celebrationTitle: bundle.day.celebrationTitle,
+        season: bundle.day.season,
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as LiveReadingsResponse & { error?: string };
+        if (!res.ok || !data?.readings) {
+          throw new Error(data?.error || 'No se pudieron sincronizar las lecturas de la fuente.');
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        setLiveReadings(data.readings);
+        setLiveEuchologyPatch(data.euchologyPatch ?? null);
+      })
+      .catch((err) => {
+        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
+        setReadingsSyncError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo consultar la fuente seleccionada; se muestran las lecturas locales del calendario.'
+        );
+      })
+      .finally(() => {
+        if (active) setReadingsSyncLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [
+    bundle.day.date,
+    bundle.day.celebrationTitle,
+    bundle.day.season,
+    readingsSourceId,
+    readingsVariant,
+    readingsReloadNonce,
+  ]);
+
   const activeReadings =
-    readingsVariant === 'feria' ? bundle.readingsFeria : bundle.readingsPropio;
+    readingsVariant === 'feria' ? (liveReadings ?? bundle.readingsFeria) : bundle.readingsPropio;
 
   const activeJaculatoria =
     bundle.jaculatorias.find((j) => j.id === selectedJacId) ?? bundle.jaculatorias[0];
@@ -625,6 +702,9 @@ export default function App() {
             onSourceChange={setReadingsSourceId}
             readings={activeReadings}
             euchology={euchology}
+            syncLoading={readingsSyncLoading}
+            syncError={readingsSyncError}
+            onRefreshSourceReadings={() => setReadingsReloadNonce((n) => n + 1)}
             onBackHome={() => navigateTo('inicio')}
           />
         )}
@@ -704,7 +784,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-stone-500">
           <div>
             <p className="font-serif text-base font-semibold text-stone-900">
-              Seminarista al Día
+              Semi al Día
             </p>
             <p className="mt-1">
               Subsidio diario para la oración litúrgica, lectura orante, servicio del ambón y formación pastoral.

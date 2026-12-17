@@ -1,6 +1,13 @@
 import 'dotenv/config';
 import express, { type Express } from 'express';
 import { GoogleGenAI } from '@google/genai';
+import {
+  extractDominicosLecturasHref,
+  parseDominicosReadings,
+  parseGuadalajaraReadings,
+  parseVaticanNewsReadings,
+} from '../src/lib/readingsParser';
+import type { ReadingsSourceId } from '../src/types/liturgy';
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -424,6 +431,185 @@ export function createApiApp(): Express {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Error al consultar la liturgia con Gemini.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Real live HTML synchronization for daily readings from selected Catholic source
+  router.post('/readings/live', async (req, res) => {
+    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+    if (!dateMatch) {
+      res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
+      return;
+    }
+
+    const rawSourceId = req.body?.sourceId;
+    const sourceId: ReadingsSourceId =
+      rawSourceId === 'dominicos' || rawSourceId === 'arquidiocesis_gdl'
+        ? rawSourceId
+        : 'vatican_news';
+
+    const yyyy = dateMatch[1];
+    const mm = dateMatch[2];
+    const dd = dateMatch[3];
+    const monthNum = Number(mm);
+    const dayNum = Number(dd);
+
+    const fetchPage = async (url: string): Promise<{ ok: boolean; finalUrl: string; html: string }> => {
+      try {
+        const resp = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; SeminaristaAlDia/1.0)',
+            Accept: 'text/html,application/xhtml+xml',
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!resp.ok) return { ok: false, finalUrl: url, html: '' };
+        return { ok: true, finalUrl: resp.url || url, html: await resp.text() };
+      } catch {
+        return { ok: false, finalUrl: url, html: '' };
+      }
+    };
+
+    const vnUrl = `https://www.vaticannews.va/es/evangelio-de-hoy/${yyyy}/${mm}/${dd}.html`;
+    const domUrl = `https://www.dominicos.org/predicacion/evangelio-del-dia/${dayNum}-${monthNum}-${yyyy}/`;
+    const gdlUrl = `https://arquidiocesisgdl.org/lectura_dia${dayNum}.php`;
+
+    const fetchDominicosFull = async () => {
+      const first = await fetchPage(domUrl);
+      if (!first.ok) return null;
+      let parsed = parseDominicosReadings(first.html, rawDate, first.finalUrl);
+      if (parsed) return parsed;
+      // On Sundays & Solemnities Dominicos links to /predicacion/homilia/.../lecturas/
+      const lecturasUrl = extractDominicosLecturasHref(first.html);
+      if (lecturasUrl) {
+        const second = await fetchPage(lecturasUrl);
+        if (second.ok) {
+          parsed = parseDominicosReadings(second.html, rawDate, second.finalUrl, first.html);
+          if (parsed) return parsed;
+        }
+      }
+      return null;
+    };
+
+    const fetchGdlFull = async () => {
+      const page = await fetchPage(gdlUrl);
+      if (!page.ok) return null;
+      return parseGuadalajaraReadings(page.html, rawDate, gdlUrl);
+    };
+
+    try {
+      if (sourceId === 'arquidiocesis_gdl') {
+        const gdlData = await fetchGdlFull();
+        if (gdlData) {
+          res.json(gdlData);
+          return;
+        }
+        // Outside current month on Guadalajara: fall back transparently to Dominicos or Vatican News for the exact requested date
+        const domFallback = await fetchDominicosFull();
+        if (domFallback) {
+          res.json({
+            readings: {
+              ...domFallback,
+              sourceId: 'arquidiocesis_gdl',
+              sourceName: 'Arquidiócesis de Guadalajara (complementado con Dominicos)',
+              sourceUrl: 'https://arquidiocesisgdl.org/lectura_dia.php',
+              sourceSyncNote: `Arquidiócesis de Guadalajara publica en línea únicamente las lecturas del mes en curso; se muestran las lecturas oficiales del ${rawDate} desde Dominicos.`,
+            },
+          });
+          return;
+        }
+        const vnPage = await fetchPage(vnUrl);
+        const vnFallback = vnPage.ok ? parseVaticanNewsReadings(vnPage.html, rawDate, vnUrl) : null;
+        if (vnFallback) {
+          res.json({
+            readings: {
+              ...vnFallback,
+              sourceId: 'arquidiocesis_gdl',
+              sourceName: 'Arquidiócesis de Guadalajara (complementado con Vatican News)',
+              sourceUrl: 'https://arquidiocesisgdl.org/lectura_dia.php',
+              sourceSyncNote: `Arquidiócesis de Guadalajara publica en línea únicamente las lecturas del mes en curso; se muestran las lecturas oficiales del ${rawDate} desde Vatican News.`,
+            },
+          });
+          return;
+        }
+        res.status(404).json({ error: 'No hay lecturas en línea disponibles para esa fecha.' });
+        return;
+      }
+
+      if (sourceId === 'dominicos') {
+        const domData = await fetchDominicosFull();
+        if (domData) {
+          res.json({ readings: domData });
+          return;
+        }
+        const [gdlData, vnPage] = await Promise.all([fetchGdlFull(), fetchPage(vnUrl)]);
+        if (gdlData) {
+          res.json({
+            readings: {
+              ...gdlData.readings,
+              sourceId: 'dominicos',
+              sourceName: 'Dominicos (complementado con Leccionario CEM)',
+              sourceUrl: domUrl,
+              sourceSyncNote: `Dominicos no publicó el texto completo para el ${rawDate}; se muestran las lecturas oficiales del mismo día.`,
+            },
+            euchologyPatch: gdlData.euchologyPatch,
+          });
+          return;
+        }
+        const vnParsed = vnPage.ok ? parseVaticanNewsReadings(vnPage.html, rawDate, vnUrl) : null;
+        if (vnParsed) {
+          res.json({
+            readings: {
+              ...vnParsed,
+              sourceId: 'dominicos',
+              sourceName: 'Dominicos (complementado con Vatican News)',
+              sourceUrl: domUrl,
+            },
+          });
+          return;
+        }
+        res.status(404).json({ error: 'No se encontraron lecturas en Dominicos para esa fecha.' });
+        return;
+      }
+
+      // Default: sourceId === 'vatican_news'
+      // Vatican News publishes 1st reading, (2nd reading), Gospel & Pope words; pull matching-day Psalm & Acclamation cleanly
+      const [vnPage, gdlData] = await Promise.all([fetchPage(vnUrl), fetchGdlFull()]);
+      let supplementalPsalm = gdlData?.readings.salmoResponsorial;
+      let supplementalAcclamation = gdlData?.readings.aclamacion;
+
+      if (!supplementalPsalm) {
+        const domData = await fetchDominicosFull();
+        if (domData) {
+          supplementalPsalm = domData.salmoResponsorial;
+        }
+      }
+
+      if (vnPage.ok) {
+        const parsedVn = parseVaticanNewsReadings(
+          vnPage.html,
+          rawDate,
+          vnUrl,
+          supplementalPsalm,
+          supplementalAcclamation
+        );
+        if (parsedVn) {
+          res.json({ readings: parsedVn });
+          return;
+        }
+      }
+
+      if (gdlData) {
+        res.json({ readings: gdlData.readings, euchologyPatch: gdlData.euchologyPatch });
+        return;
+      }
+
+      res.status(404).json({ error: 'No se encontraron lecturas en Vatican News para esa fecha.' });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Error al sincronizar lecturas en directo.';
       res.status(502).json({ error: message });
     }
   });

@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-current={currentRoute === 'inicio' ? 'page' : undefined}
           className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-stone-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900"
         >
-          Seminarista al Día
+          Semi al Día
         </a>
 
         <nav
