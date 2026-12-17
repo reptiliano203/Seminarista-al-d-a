@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 
 interface SafeImageProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   fallbackTitle?: string;
@@ -10,13 +11,28 @@ interface SafeImageProps {
 
 export const SafeImage: React.FC<SafeImageProps> = ({
   src,
+  fallbackSrc,
   alt,
   className = '',
   fallbackTitle = 'Archivo Litúrgico',
 }) => {
+  const [activeSrc, setActiveSrc] = useState(src);
   const [failed, setFailed] = useState(false);
 
-  if (failed || !src) {
+  useEffect(() => {
+    setActiveSrc(src);
+    setFailed(false);
+  }, [src]);
+
+  const handleError = () => {
+    if (fallbackSrc && activeSrc !== fallbackSrc) {
+      setActiveSrc(fallbackSrc);
+    } else {
+      setFailed(true);
+    }
+  };
+
+  if (failed || !activeSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-stone-100 border border-stone-200 text-stone-500 p-6 text-center ${className}`}
@@ -31,10 +47,10 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={activeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={handleError}
       className={className}
     />
   );

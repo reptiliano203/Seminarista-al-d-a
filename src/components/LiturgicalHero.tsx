@@ -11,11 +11,13 @@ import type {
   JaculatoriaOption,
   LiturgicalColor,
   LiturgicalDayInfo,
+  SacredArtwork,
 } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
 
 interface LiturgicalHeroProps {
   day: LiturgicalDayInfo;
+  artwork: SacredArtwork;
   selectedDate: string;
   selectedRank: CelebrationRank;
   selectedColor: LiturgicalColor;
@@ -30,6 +32,8 @@ interface LiturgicalHeroProps {
   liveLiturgySummary: string | null;
   liveLiturgySources: Array<{ url: string; title?: string }>;
   liveLiturgyError: string | null;
+  artworkLoading?: boolean;
+  onNextArtwork?: () => void;
 }
 
 const RANK_LABELS: Record<CelebrationRank, string> = {
@@ -50,6 +54,7 @@ const COLOR_TEXT_ACCENT: Record<LiturgicalColor, string> = {
 
 export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
   day,
+  artwork,
   selectedDate,
   selectedRank,
   selectedColor,
@@ -64,6 +69,8 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
   liveLiturgySummary,
   liveLiturgySources,
   liveLiturgyError,
+  artworkLoading = false,
+  onNextArtwork,
 }) => {
   return (
     <section id="inicio" className="bg-white">
@@ -111,7 +118,7 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
               </select>
             </div>
 
-            <div className="md:col-span-3 flex flex-wrap gap-2">
+            <div className="md:col-span-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -121,20 +128,13 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
                   const d = String(now.getDate()).padStart(2, '0');
                   onDateChange(`${y}-${m}-${d}`);
                 }}
-                className="min-h-[42px] px-3.5 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-300 hover:bg-stone-100 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-4 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-300 hover:bg-stone-100 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Hoy
               </button>
-              <button
-                type="button"
-                onClick={() => onDateChange('2026-12-12')}
-                className="min-h-[42px] px-3.5 py-2 text-xs font-medium text-stone-700 bg-white border border-stone-300 hover:bg-stone-100 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                12 dic (Guadalupe)
-              </button>
             </div>
 
-            <div className="md:col-span-3 flex md:justify-end">
+            <div className="md:col-span-4 flex md:justify-end">
               <button
                 type="button"
                 onClick={onConsultLiveLiturgy}
@@ -269,31 +269,69 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
             <figure className="border border-stone-200 bg-[#FAFAF9] rounded-sm p-3 sm:p-4">
               <div className="aspect-[3/4] w-full overflow-hidden border border-stone-200 bg-stone-100 rounded-sm">
                 <SafeImage
-                  src="/src/assets/images/sacred_baroque_artwork_1797357890976.jpg"
-                  alt="Obra de arte eclesial: La Anunciación del Señor en estilo barroco novohispano, óleo sobre lienzo"
+                  key={artwork.id}
+                  src={artwork.imagePath}
+                  fallbackSrc={artwork.fallbackImagePath}
+                  alt={artwork.imageAlt}
                   className="w-full h-full object-cover"
-                  fallbackTitle="Obra de Arte Eclesial"
+                  fallbackTitle={artwork.title}
                 />
               </div>
 
-              <figcaption className="mt-3 pt-3 border-t border-stone-200 space-y-2">
-                <p className="font-serif text-lg font-semibold text-stone-950 leading-snug">
-                  La Anunciación del Señor (El «Fiat» de María)
-                </p>
+              <figcaption className="mt-3 pt-3 border-t border-stone-200 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-serif text-lg font-semibold text-stone-950 leading-snug">
+                    {artwork.title}
+                  </p>
+                  {onNextArtwork && (
+                    <button
+                      type="button"
+                      onClick={onNextArtwork}
+                      disabled={artworkLoading}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 hover:text-stone-950 underline underline-offset-4 cursor-pointer py-1 whitespace-nowrap shrink-0 disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${artworkLoading ? 'animate-spin' : ''}`} />
+                      <span>{artworkLoading ? 'Buscando...' : 'Otra obra'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {(artwork.artist || artwork.museumOrSource || artwork.yearOrPeriod) && (
+                  <p className="text-xs text-stone-500 leading-snug">
+                    {[artwork.artist, artwork.yearOrPeriod, artwork.museumOrSource]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+
                 <dl className="grid grid-cols-1 gap-y-1 text-xs text-stone-600">
                   <div>
                     <dt className="inline font-semibold text-stone-800">Estilo y técnica: </dt>
-                    <dd className="inline">Arte sacro barroco novohispano · Óleo sobre lienzo con claroscuro dorado.</dd>
+                    <dd className="inline">{artwork.styleAndTechnique}</dd>
                   </div>
                   <div>
                     <dt className="inline font-semibold text-stone-800">Iconografía: </dt>
-                    <dd className="inline">El Arcángel San Gabriel con azucenas de pureza anuncia el misterio bajo la luz del Espíritu Santo; María ora ante el atril de las Escrituras.</dd>
+                    <dd className="inline">{artwork.iconography}</dd>
                   </div>
                   <div>
                     <dt className="inline font-semibold text-stone-800">Sentido litúrgico: </dt>
-                    <dd className="inline">Contemplación de la disponibilidad sacerdotal y escucha fiel de la Palabra («Hágase en mí según tu palabra»).</dd>
+                    <dd className="inline">{artwork.liturgicalMeaning}</dd>
                   </div>
                 </dl>
+
+                {artwork.sourceUrl && (
+                  <div className="pt-1">
+                    <a
+                      href={artwork.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-stone-950 underline underline-offset-4"
+                    >
+                      <span>Ver ficha en museo / fuente</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
               </figcaption>
             </figure>
           </div>

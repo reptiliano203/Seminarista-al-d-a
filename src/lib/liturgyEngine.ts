@@ -13,6 +13,7 @@ import type {
   NewsItem,
   PatristicReflection,
   ReadingsSourceOption,
+  SacredArtwork,
   SaintEntry,
   SavedPreparation,
 } from '../types/liturgy';
@@ -22,6 +23,9 @@ import {
 } from '../data/liturgyTexts';
 import { buildCuratedNews } from '../data/newsSeed';
 import { buildAngelusEntriesForDay } from '../data/angelusSeed';
+import { selectSacredArtworkForDay } from '../data/sacredArtworks';
+
+export { selectSacredArtworkForDay };
 
 const WEEKDAYS_ES = [
   'Domingo',
@@ -812,6 +816,7 @@ export function buildAngelusForDay(day: LiturgicalDayInfo): AngelusEntry[] {
 export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
   const day = computeLiturgicalDay(dateStr);
   const euchology = buildEuchologyForDay(day);
+  const artwork = selectSacredArtworkForDay(day, day.defaultRank);
   const readingsFeria = buildDailyReadings(day, 'feria');
   const readingsPropio = buildDailyReadings(day, 'propio_santo');
   const jaculatorias = extractJaculatoriasFromEuchology(day, euchology);
@@ -824,6 +829,7 @@ export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
   return {
     day,
     euchology,
+    artwork,
     readingsFeria,
     readingsPropio,
     jaculatorias,

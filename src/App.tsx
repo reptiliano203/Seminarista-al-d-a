@@ -6,6 +6,7 @@ import {
   buildHourPreparation,
   formatIsoDate,
   formatPreparationAsText,
+  selectSacredArtworkForDay,
 } from './lib/liturgyEngine';
 import type {
   AngelusEntry,
@@ -17,6 +18,7 @@ import type {
   NewsItem,
   PatristicReflection,
   ReadingsSourceId,
+  SacredArtwork,
   SavedPreparation,
   TraditionFilter,
 } from './types/liturgy';
@@ -94,6 +96,15 @@ export default function App() {
     () => buildEuchologyForDay(bundle.day, selectedRank),
     [bundle.day, selectedRank]
   );
+
+  const localArtwork = useMemo(
+    () => selectSacredArtworkForDay(bundle.day, selectedRank),
+    [bundle.day, selectedRank]
+  );
+
+  const [artworkOffset, setArtworkOffset] = useState(0);
+  const [remoteArtwork, setRemoteArtwork] = useState<SacredArtwork | null>(null);
+  const [artworkLoading, setArtworkLoading] = useState(false);
 
   const hourPrep = useMemo(
     () => buildHourPreparation(bundle.day, selectedHour, selectedRank, euchology),
@@ -196,6 +207,60 @@ export default function App() {
       readingsVariant === 'feria' ? bundle.readingsFeria : bundle.readingsPropio;
     setMoniciones(adaptMonicionesLocally(bundle.day, nextReadings, nextOccasion, customContext));
   }, [bundle]);
+
+  useEffect(() => {
+    setArtworkOffset(0);
+    setRemoteArtwork(null);
+  }, [bundle.day.date, selectedRank]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setArtworkLoading(true);
+
+    fetch('/api/artwork', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        date: bundle.day.date,
+        celebrationTitle: bundle.day.celebrationTitle,
+        season: bundle.day.season,
+        weekdayName: bundle.day.weekdayName,
+        rank: selectedRank,
+        offset: artworkOffset,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { artwork?: SacredArtwork } | null) => {
+        if (!active) return;
+        if (data?.artwork?.imagePath) {
+          setRemoteArtwork({
+            ...data.artwork,
+            fallbackImagePath: localArtwork.imagePath,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep local curated artwork seamlessly if offline or aborted
+      })
+      .finally(() => {
+        if (active) setArtworkLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [
+    bundle.day.date,
+    bundle.day.celebrationTitle,
+    bundle.day.season,
+    bundle.day.weekdayName,
+    selectedRank,
+    artworkOffset,
+    localArtwork.imagePath,
+  ]);
 
   useEffect(() => {
     setCustomPreces(hourPrep.preces.intentions);
@@ -508,6 +573,7 @@ export default function App() {
         {currentRoute === 'inicio' && (
           <LiturgicalHero
             day={bundle.day}
+            artwork={remoteArtwork ?? localArtwork}
             selectedDate={selectedDate}
             selectedRank={selectedRank}
             selectedColor={bundle.day.color}
@@ -522,6 +588,8 @@ export default function App() {
             liveLiturgySummary={liveLiturgySummary}
             liveLiturgySources={liveLiturgySources}
             liveLiturgyError={liveLiturgyError}
+            artworkLoading={artworkLoading}
+            onNextArtwork={() => setArtworkOffset((prev) => prev + 1)}
           />
         )}
 

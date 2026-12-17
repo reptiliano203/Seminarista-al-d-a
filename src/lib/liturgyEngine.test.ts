@@ -158,3 +158,26 @@ test('buildDailyLiturgyBundle includes Pope Angelus synthesis with concrete poin
   assert.equal(easter.angelusEntries[0].isReginaCaeli, true);
   assert.match(easter.angelusEntries[0].title, /Regina Caeli/i);
 });
+
+test('selectSacredArtworkForDay updates artwork and description based on selected liturgical day', () => {
+  const guadalupe = buildDailyLiturgyBundle('2026-12-12');
+  assert.match(guadalupe.artwork.imagePath, /artwork_guadalupe_tepeyac/);
+  assert.match(guadalupe.artwork.title, /Guadalupe/i);
+
+  const christmas = buildDailyLiturgyBundle('2026-12-25');
+  assert.match(christmas.artwork.imagePath, /artwork_nativity_baroque/);
+  assert.match(christmas.artwork.title, /Natividad/i);
+
+  const goodFriday = buildDailyLiturgyBundle('2026-04-03');
+  assert.match(goodFriday.artwork.imagePath, /artwork_passion_agony/);
+
+  const easterSunday = buildDailyLiturgyBundle('2026-04-05');
+  assert.match(easterSunday.artwork.imagePath, /artwork_easter_resurrection/);
+  assert.match(easterSunday.artwork.title, /Resurrección/i);
+
+  const dec15 = buildDailyLiturgyBundle('2026-12-15');
+  const dec16 = buildDailyLiturgyBundle('2026-12-16');
+  assert.notEqual(dec15.artwork.imagePath, dec16.artwork.imagePath);
+  assert.notEqual(dec15.artwork.title, dec16.artwork.title);
+});
+

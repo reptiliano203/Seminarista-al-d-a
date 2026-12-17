@@ -232,9 +232,25 @@ export interface SavedPreparation {
   moniciones: MonicionesSet;
 }
 
+export interface SacredArtwork {
+  id: string;
+  imagePath: string;
+  fallbackImagePath?: string;
+  imageAlt: string;
+  title: string;
+  artist?: string;
+  museumOrSource?: string;
+  yearOrPeriod?: string;
+  sourceUrl?: string;
+  styleAndTechnique: string;
+  iconography: string;
+  liturgicalMeaning: string;
+}
+
 export interface DailyLiturgyBundle {
   day: LiturgicalDayInfo;
   euchology: EuchologySet;
+  artwork: SacredArtwork;
   readingsFeria: DailyReadings;
   readingsPropio: DailyReadings;
   jaculatorias: JaculatoriaOption[];
