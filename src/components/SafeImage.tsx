@@ -14,7 +14,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   fallbackSrc,
   alt,
   className = '',
-  fallbackTitle = 'Archivo Litúrgico',
+  fallbackTitle = 'Archivo Litúrgico y Eclesial',
 }) => {
   const [activeSrc, setActiveSrc] = useState(src);
   const [failed, setFailed] = useState(false);
@@ -35,12 +35,12 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   if (failed || !activeSrc) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-stone-100 border border-stone-200 text-stone-500 p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#F3EEE3] border border-[#DFD5C3] text-[#5A5046] p-6 text-center ${className}`}
         role="img"
         aria-label={alt}
       >
-        <BookOpen className="w-7 h-7 mb-2 text-stone-400" strokeWidth={1.5} />
-        <span className="font-serif text-base text-stone-700">{fallbackTitle}</span>
+        <BookOpen className="w-7 h-7 mb-2 text-[#9E1C20]" strokeWidth={1.5} />
+        <span className="font-serif text-base text-[#1C1815]">{fallbackTitle}</span>
       </div>
     );
   }

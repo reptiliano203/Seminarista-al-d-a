@@ -11,7 +11,27 @@ import {
   parseVaticanNewsSaintDetail,
   parseVaticanNewsSantoralList,
 } from '../src/lib/santoralParser';
-import type { ReadingsSourceId } from '../src/types/liturgy';
+import {
+  extractVaticanEventPhoto,
+  parseVaticanAngelusDocument,
+  parseVaticanAngelusIndex,
+  selectAngelusLinksForDate,
+} from '../src/lib/angelusParser';
+import {
+  extractEwtnArticleLinks,
+  isSafeHttpUrl,
+  parseArticleOgAndLead,
+  parseRssFeed,
+  summaryToBullets,
+} from '../src/lib/newsParser';
+import {
+  isSafeLiturgiaPapalUrl,
+  parseLiturgiaPapalCategoryList,
+  parseLiturgiaPapalRitualArticle,
+} from '../src/lib/ritualesParser';
+import { LITURGIA_PAPAL_RITUALS_SEED } from '../src/lib/ritualesSeed';
+import { cleanInlineText, decodeHtmlEntities } from '../src/lib/readingsParser';
+import type { NewsCategory, NewsItem, ReadingsSourceId, RitualCategory, RitualDetail, RitualSummary } from '../src/types/liturgy';
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -212,7 +232,20 @@ async function fetchVamCandidates(query: string, page: number): Promise<RawMuseu
     };
 
     return (json.records ?? [])
-      .filter((item) => Boolean(item._images?._iiif_image_base_url || item._images?._primary_thumbnail))
+      .filter((item) => {
+        if (!(item._images?._iiif_image_base_url || item._images?._primary_thumbnail)) return false;
+        const metaText = `${item._primaryTitle || ''} ${item._primaryMaker?.name || ''} ${item._primaryPlace || ''} ${item.objectType || ''}`;
+        if (
+          /India|Iran|Persia|Mughal|Deccan|Rajput|Islamic|Hindu|Buddha|China|Japan|Ramayana|Krishna|Shiva|Shah|Sultan|Akbar|Portrait of a Man|Landscape|Still Life/i.test(
+            metaText
+          )
+        ) {
+          return false;
+        }
+        return /Virgin|Madonna|Christ|Jesus|Saint|Annunciation|Nativity|Crucifixion|Resurrection|Apostle|Baptist|Mary|Holy Family|Angels|Ecce Homo|Pieta|Supper|Gospel|Biblical/i.test(
+          metaText
+        );
+      })
       .map((item, idx) => {
         const base = item._images?._iiif_image_base_url;
         const imageUrl = base
@@ -356,6 +389,200 @@ async function fetchWikimediaSacredCandidates(query: string): Promise<RawMuseumA
       });
   } catch {
     return [];
+  }
+}
+
+async function fetchSdcasonCandidates(query: string): Promise<RawMuseumArtwork[]> {
+  try {
+    const res = await fetch('https://sdcason.com/rss/', {
+      headers: { 'User-Agent': 'SemiAlDia/1.0' },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const items = parseRssFeed(xml, 35);
+    const terms = query
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length > 3);
+
+    const mapped: RawMuseumArtwork[] = items
+      .filter((item) => Boolean(item.imageUrl))
+      .map((item, idx) => ({
+        id: `sdcason-${idx}`,
+        imageUrl: item.imageUrl!,
+        title: item.title,
+        artist: 'Galería de Arte Sacro Católico (S.D. Cason)',
+        museum: 'Catholic Sacred Art Archive (sdcason.com)',
+        year: 'Tradición cristiana clásica',
+        medium: 'Pintura eclesial curada',
+        description:
+          item.summary || `${item.title} en la colección sacra de sdcason.com.`,
+        sourceUrl: item.link,
+      }));
+
+    if (terms.length === 0) return mapped;
+    const matching = mapped.filter((m) =>
+      terms.some((t) => `${m.title} ${m.description}`.toLowerCase().includes(t))
+    );
+    return matching.length > 0 ? [...matching, ...mapped.slice(0, 5)] : mapped;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchCatholicLibraryCandidates(seed: number): Promise<RawMuseumArtwork[]> {
+  try {
+    const rootRes = await fetch(
+      'https://catholiclibrary.org/art/nano_photos_provider2/nano_photos_provider2.php?albumID=0',
+      {
+        headers: { 'User-Agent': 'SemiAlDia/1.0' },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!rootRes.ok) return [];
+    const rootJson = (await rootRes.json()) as {
+      album_content?: Array<{ id?: string; title?: string; kind?: string }>;
+    };
+    const albums = (rootJson.album_content ?? []).filter((a) => a.id && a.kind === 'album');
+    if (albums.length === 0) return [];
+
+    const firstAlbum = albums[seed % albums.length];
+    const secondAlbum = albums[(seed + 3) % albums.length];
+    const selectedAlbums =
+      firstAlbum.id === secondAlbum.id ? [firstAlbum] : [firstAlbum, secondAlbum];
+
+    const albumResults = await Promise.all(
+      selectedAlbums.map(async (album) => {
+        try {
+          const albRes = await fetch(
+            `https://catholiclibrary.org/art/nano_photos_provider2/nano_photos_provider2.php?albumID=${encodeURIComponent(
+              album.id!
+            )}`,
+            {
+              headers: { 'User-Agent': 'SemiAlDia/1.0' },
+              signal: AbortSignal.timeout(4500),
+            }
+          );
+          if (!albRes.ok) return [];
+          const albJson = (await albRes.json()) as {
+            album_content?: Array<{ src?: string; title?: string; kind?: string }>;
+          };
+          const cleanAlbumName = decodeHtmlEntities(album.title || album.id || 'Colección Sacra').replace(
+            /_/g,
+            ' '
+          );
+          return (albJson.album_content ?? [])
+            .filter((item) => item.kind === 'image' && item.src)
+            .slice(0, 12)
+            .map((item, idx) => {
+              const decodedSrc = decodeURIComponent(item.src!)
+                .replace(/^thumbnails\//i, '')
+                .replace(/^\//, '');
+              const fullUrl = `https://catholiclibrary.org/art/4k/${decodedSrc
+                .split('/')
+                .map((seg) => encodeURIComponent(seg))
+                .join('/')}`;
+              const rawTitle = decodeHtmlEntities(item.title || 'Obra eclesial');
+              const artistPart = /ⵞ([^ⴲ]+)ⴲ/.exec(rawTitle)?.[1]?.replace(/_/g, ' ').trim();
+              const cleanTitle = rawTitle.replace(/ⵞ[^ⴲ]*ⴲ/g, '').trim() || cleanAlbumName;
+              return {
+                id: `cathlib-${album.id}-${idx}`,
+                imageUrl: fullUrl,
+                title: cleanTitle,
+                artist: artistPart || 'Maestro sacro clásico',
+                museum: `Catholic Library Sacred Art · ${cleanAlbumName}`,
+                year: 'Acervo histórico cristiano',
+                medium: 'Pintura sacra de dominio público',
+                description: `${cleanTitle} perteneciente al catálogo iconográfico "${cleanAlbumName}" en Catholic Library.`,
+                sourceUrl: 'https://catholiclibrary.org/art/',
+              } as RawMuseumArtwork;
+            });
+        } catch {
+          return [];
+        }
+      })
+    );
+
+    return albumResults.flat();
+  } catch {
+    return [];
+  }
+}
+
+async function fetchSaintWikimediaPortrait(
+  saintName: string
+): Promise<{ imageUrl: string; imageCaption: string } | null> {
+  try {
+    const cleanName = saintName
+      .replace(/^(San|Santa|Santos|Beato|Beata|Beatos|Nuestra Señora de)\s+/i, '')
+      .replace(/\(.*\)/g, '')
+      .trim();
+    if (!cleanName || cleanName.length < 3) return null;
+
+    const searchQuery = `filetype:bitmap "${cleanName}" (saint OR santa OR santo OR painting OR icon OR fresco OR portrait) -map -plaque -aerial -facade -exterior -flag`;
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+      searchQuery
+    )}&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=800&format=json`;
+
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'SemiAlDia/1.0 (https://vaticannews.va)' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            title?: string;
+            imageinfo?: Array<{
+              thumburl?: string;
+              url?: string;
+              extmetadata?: { ImageDescription?: { value?: string } };
+            }>;
+          }
+        >;
+      };
+    };
+
+    const pages = Object.values(json.query?.pages ?? {});
+    for (const page of pages) {
+      const title = page.title || '';
+      const info = page.imageinfo?.[0];
+      const imgUrl = info?.thumburl || info?.url;
+      if (!imgUrl) continue;
+      if (/map|plaque|aerial|facade|exterior|flag|logo|coat_of_arms|signature|chart/i.test(title)) {
+        continue;
+      }
+      const desc = stripHtmlTags(info?.extmetadata?.ImageDescription?.value);
+      return {
+        imageUrl: imgUrl,
+        imageCaption: desc ? `${saintName} — ${desc.slice(0, 120)}` : `${saintName} (iconografía histórica)`,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSafePageHtml(
+  url: string,
+  timeoutMs = 6000
+): Promise<{ ok: boolean; finalUrl: string; html: string }> {
+  try {
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
+        Accept: 'text/html,application/xhtml+xml,application/xml',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp.ok) return { ok: false, finalUrl: url, html: '' };
+    return { ok: true, finalUrl: resp.url || url, html: await resp.text() };
+  } catch {
+    return { ok: false, finalUrl: url, html: '' };
   }
 }
 
@@ -730,7 +957,7 @@ export function createApiApp(): Express {
     }
   });
 
-  // Patristic, Doctors & Magisterium reflections synthesis
+  // Patristic, Doctors & Magisterium reflections synthesis grounded in the selected day's readings
   router.post('/reflections', async (req, res) => {
     const ai = getAiClient();
     if (!ai) {
@@ -741,20 +968,24 @@ export function createApiApp(): Express {
       return;
     }
 
-    const { date, celebrationTitle, season, readingCitations } = req.body ?? {};
+    const { date, celebrationTitle, season, readingCitations, readingExcerpts } = req.body ?? {};
 
     try {
       const prompt = [
-        `Para la celebración "${celebrationTitle || 'del día'}" (${date || ''}, ${season || ''}) con las citas ${readingCitations || 'del día'},`,
-        `redacta 3 reflexiones breves para un seminarista:`,
-        `1) De un Padre Apostólico (ej. San Ignacio de Antioquía, San Clemente Romano, San Policarpo o Didajé).`,
-        `2) De un Padre o Doctor de la Iglesia (ej. San Agustín, San Juan Crisóstomo, Santo Tomás de Aquino, San León Magno).`,
+        `Para la celebración "${celebrationTitle || 'del día'}" (${date || ''}, tiempo: ${season || ''}),`,
+        `citas bíblicas del día: ${readingCitations || 'lecturas del día'}.`,
+        readingExcerpts ? `Extracto de las lecturas proclamadas hoy:\n${String(readingExcerpts).slice(0, 1400)}` : '',
+        `Redacta 3 reflexiones nuevas y distintas específicamente inspiradas en ESTAS lecturas de hoy para un seminarista:`,
+        `1) De un Padre Apostólico (ej. San Ignacio de Antioquía, San Clemente Romano, San Policarpo, Didajé o Carta a Diogneto).`,
+        `2) De un Padre o Doctor de la Iglesia (ej. San Agustín, San Juan Crisóstomo, Santo Tomás de Aquino, San León Magno, San Gregorio Magno, San Ambrosio).`,
         `3) Del Magisterio de la Iglesia (Concilio Vaticano II, Catecismo, encíclicas o Pastores Dabo Vobis).`,
-        `Cada una con cita breve fiel al pensamiento del autor, comentario espiritual y aplicación pastoral concreta para la vida de seminario.`,
-      ].join('\n');
+        `Cada reflexión debe mencionar explícitamente una cita o enseñanza concreta de las lecturas del día, tener cita fiel del autor y una aplicación pastoral concreta.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
+      const interactionPromise = ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
         input: prompt,
         store: false,
         response_format: {
@@ -800,7 +1031,14 @@ export function createApiApp(): Express {
         },
       });
 
-      const parsed = safeParseJson<{ reflections: unknown[] }>(interaction.output_text);
+      const interaction = await Promise.race([
+        interactionPromise,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
+      ]);
+
+      const parsed = interaction
+        ? safeParseJson<{ reflections: unknown[] }>(interaction.output_text)
+        : null;
       if (!parsed?.reflections) {
         res.status(502).json({ error: 'No se pudo interpretar la reflexión patrística.' });
         return;
@@ -812,41 +1050,204 @@ export function createApiApp(): Express {
     }
   });
 
-  // Live grounded Catholic & Mexico news (Vatican, World Church, CEM, Mexico)
+  // Live grounded Catholic & Mexico news with real images + EWTN News (ACI Prensa)
   router.post('/news', async (req, res) => {
-    const ai = getAiClient();
-    if (!ai) {
-      res.status(503).json({
-        error:
-          'No hay clave de Gemini configurada en el servidor (GEMINI_API_KEY) para actualizar noticias en vivo.',
-      });
-      return;
-    }
-
     const { date } = req.body ?? {};
 
+    const enrichImagesFromOg = async (items: NewsItem[]): Promise<NewsItem[]> => {
+      const needImage = items
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => !item.imagePath)
+        .slice(0, 6);
+
+      await Promise.all(
+        needImage.map(async ({ item, idx }) => {
+          const safeUrl = isSafeHttpUrl(item.sourceUrl);
+          if (!safeUrl) return;
+          const page = await fetchSafePageHtml(safeUrl, 3200);
+          if (!page.ok) return;
+          const ogMatch =
+            /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i.exec(page.html) ||
+            /<meta[^>]+content="([^"]+)"[^>]+property="og:image"/i.exec(page.html);
+          const ogUrl = isSafeHttpUrl(decodeHtmlEntities(ogMatch?.[1] || ''));
+          if (ogUrl && !/1200x630BN\.jpg|logo|avatar/i.test(ogUrl)) {
+            items[idx] = {
+              ...items[idx],
+              imagePath: ogUrl,
+              imageAlt: items[idx].title,
+            };
+          }
+        })
+      );
+      return items;
+    };
+
     try {
+      const [vaticanRss, ewtnHome, desdeLaFeRss, cemRss, aristeguiRss, jornadaRss] =
+        await Promise.all([
+          fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 6000),
+          fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 6500),
+          fetchSafePageHtml('https://desdelafe.mx/feed/', 6000),
+          fetchSafePageHtml('https://www.cem.org.mx/feed/', 6000),
+          fetchSafePageHtml('https://aristeguinoticias.com/feed/', 6000),
+          fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 5000),
+        ]);
+
+      const seenTitles = new Set<string>();
+      const pushUnique = (
+        target: NewsItem[],
+        candidate: NewsItem,
+        limit: number
+      ) => {
+        if (target.length >= limit) return;
+        const key = candidate.title.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, ' ').trim();
+        if (!key || seenTitles.has(key)) return;
+        seenTitles.add(key);
+        target.push(candidate);
+      };
+
+      // 1) Vaticano (Vatican News RSS with 750x422 media:content)
+      const vaticanItems: NewsItem[] = [];
+      if (vaticanRss.ok) {
+        const parsedVat = parseRssFeed(vaticanRss.html, 12);
+        for (const [i, art] of parsedVat.entries()) {
+          pushUnique(
+            vaticanItems,
+            {
+              id: `vat-rss-${i}-${Date.now()}`,
+              category: 'Vaticano',
+              title: art.title,
+              date: art.pubDate,
+              sourceName: 'Vatican News (Español)',
+              sourceUrl: art.link,
+              bullets: summaryToBullets(art.title, art.summary),
+              ...(art.imageUrl ? { imagePath: art.imageUrl, imageAlt: art.title } : {}),
+            },
+            5
+          );
+        }
+      }
+
+      // 2) Iglesia en el Mundo (EWTN News en Español / ACI Prensa + og:image)
+      const worldItems: NewsItem[] = [];
+      if (ewtnHome.ok) {
+        const ewtnLinks = extractEwtnArticleLinks(ewtnHome.html, 11);
+        const ewtnPages = await Promise.all(
+          ewtnLinks.map(async (url) => ({
+            url,
+            page: await fetchSafePageHtml(url, 4500),
+          }))
+        );
+        for (const { url, page } of ewtnPages) {
+          if (!page.ok) continue;
+          const parsedItem = parseArticleOgAndLead(
+            page.html,
+            url,
+            'Iglesia en el Mundo',
+            'EWTN News · ACI Prensa'
+          );
+          if (!parsedItem) continue;
+          if (parsedItem.category === 'Vaticano' && vaticanItems.length < 5) {
+            pushUnique(vaticanItems, parsedItem, 5);
+          } else {
+            pushUnique(
+              worldItems,
+              { ...parsedItem, category: 'Iglesia en el Mundo' },
+              5
+            );
+          }
+        }
+      }
+
+      // 3) CEM (Conferencia del Episcopado Mexicano & Desde la Fe)
+      const cemItems: NewsItem[] = [];
+      const cemPool = [
+        ...(cemRss.ok ? parseRssFeed(cemRss.html, 8).map((a) => ({ ...a, src: 'CEM (México)' })) : []),
+        ...(desdeLaFeRss.ok
+          ? parseRssFeed(desdeLaFeRss.html, 10).map((a) => ({ ...a, src: 'Desde la Fe · México' }))
+          : []),
+      ];
+      for (const [i, art] of cemPool.entries()) {
+        pushUnique(
+          cemItems,
+          {
+            id: `cem-rss-${i}-${Date.now()}`,
+            category: 'CEM',
+            title: art.title,
+            date: art.pubDate,
+            sourceName: art.src,
+            sourceUrl: art.link,
+            bullets: summaryToBullets(art.title, art.summary),
+            ...(art.imageUrl ? { imagePath: art.imageUrl, imageAlt: art.title } : {}),
+          },
+          5
+        );
+      }
+
+      // 4) México (Actualidad nacional general independiente de CEM)
+      const mexicoItems: NewsItem[] = [];
+      const mxPool = [
+        ...(aristeguiRss.ok
+          ? parseRssFeed(aristeguiRss.html, 10).map((a) => ({ ...a, src: 'Aristegui Noticias' }))
+          : []),
+        ...(jornadaRss.ok
+          ? parseRssFeed(jornadaRss.html, 8).map((a) => ({ ...a, src: 'La Jornada (México)' }))
+          : []),
+      ];
+      for (const [i, art] of mxPool.entries()) {
+        pushUnique(
+          mexicoItems,
+          {
+            id: `mx-rss-${i}-${Date.now()}`,
+            category: 'México',
+            title: art.title,
+            date: art.pubDate,
+            sourceName: art.src,
+            sourceUrl: art.link,
+            bullets: summaryToBullets(art.title, art.summary),
+            ...(art.imageUrl ? { imagePath: art.imageUrl, imageAlt: art.title } : {}),
+          },
+          5
+        );
+      }
+
+      let combined = [...vaticanItems, ...worldItems, ...cemItems, ...mexicoItems];
+      if (combined.length > 0) {
+        combined = await enrichImagesFromOg(combined);
+        res.json({
+          items: combined,
+          citations: [
+            { url: 'https://www.vaticannews.va/es.html', title: 'Vatican News (Español)' },
+            {
+              url: 'https://www.ewtnnews.com/es?redirectedfrom=aci-prensa',
+              title: 'EWTN News · ACI Prensa',
+            },
+            { url: 'https://www.cem.org.mx/', title: 'CEM México' },
+            { url: 'https://aristeguinoticias.com/', title: 'Actualidad Nacional México' },
+          ],
+        });
+        return;
+      }
+
+      // Secondary Gemini search fallback only if all direct RSS/HTML feeds failed
+      const ai = getAiClient();
+      if (!ai) {
+        res.status(502).json({ error: 'No se pudieron obtener noticias en vivo en este momento.' });
+        return;
+      }
+
       const prompt = [
-        `Busca las 5 noticias más importantes, reales y recientes (alrededor de ${date || 'hoy'}) en español para cada una de estas 4 categorías SIN REPETIR noticias entre categorías:`,
-        `1) "Vaticano" (5 noticias sobre la Santa Sede, el Papa, Dicasterios, vaticannews.va/es)`,
-        `2) "Iglesia en el Mundo" (5 noticias de la Iglesia Católica internacional en América, Europa, África o Asia, excluyendo México y Vaticano)`,
-        `3) "CEM" (5 noticias propias de la Conferencia del Episcopado Mexicano, obispos de México, diócesis mexicanas, seminarios o Cáritas México, ej. cem.org.mx, desdelafe.mx)`,
-        `4) "México" (5 noticias GENERALES de actualidad nacional en México: economía, política, congreso, seguridad, educación, sociedad, infraestructura o clima de medios mexicanos como El Universal, El Financiero, Milenio, Animal Político; NO repitas noticias eclesiales de la CEM aquí).`,
-        `Responde ÚNICAMENTE con un JSON válido con 20 elementos (5 por cada categoría) con la forma:`,
-        `{"items":[{"category":"Vaticano"|"Iglesia en el Mundo"|"CEM"|"México","title":"...","date":"...","sourceName":"...","sourceUrl":"https://...","bullets":["punto 1","punto 2","punto 3"]}]}`,
-        `Asegura que cada noticia tenga 3 puntos concretos, URL real de la fuente y cero duplicados.`,
+        `Busca las 5 noticias más importantes en español alrededor de ${date || 'hoy'} para: "Vaticano" (vaticannews.va/es), "Iglesia en el Mundo" (ewtnnews.com/es), "CEM" (cem.org.mx / desdelafe.mx), y "México" (noticias nacionales generales).`,
+        `Responde ÚNICAMENTE con JSON válido {"items":[{"category":...,"title":...,"date":...,"sourceName":...,"sourceUrl":...,"bullets":[...]}]}.`,
       ].join('\n');
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         input: prompt,
         tools: [{ type: 'google_search' }],
         store: false,
       });
 
-      const citations = extractUrlCitations(
-        interaction as Parameters<typeof extractUrlCitations>[0]
-      );
       const parsed = safeParseJson<{
         items?: Array<{
           category?: string;
@@ -858,99 +1259,146 @@ export function createApiApp(): Express {
         }>;
       }>(interaction.output_text);
 
-      if (!parsed?.items?.length) {
-        res.json({
-          items: [],
-          rawSummary: interaction.output_text ?? '',
-          citations,
-        });
-        return;
-      }
+      const fallbackItems: NewsItem[] = (parsed?.items ?? []).map((item, idx) => {
+        const cat: Exclude<NewsCategory, 'Todas'> =
+          item.category === 'Vaticano' ||
+          item.category === 'Iglesia en el Mundo' ||
+          item.category === 'CEM' ||
+          item.category === 'México'
+            ? item.category
+            : 'Vaticano';
+        return {
+          id: `live-news-${idx}-${Date.now()}`,
+          category: cat,
+          title: item.title || 'Actualidad informativa',
+          date: item.date || String(date || 'Hoy'),
+          sourceName: item.sourceName || 'Fuente verificada',
+          sourceUrl: sanitizeHttpUrl(item.sourceUrl, 'https://www.ewtnnews.com/es?redirectedfrom=aci-prensa'),
+          bullets:
+            Array.isArray(item.bullets) && item.bullets.length > 0
+              ? item.bullets
+              : ['Información verificada en fuente oficial.'],
+        };
+      });
 
-      const leadImageByCategory: Record<string, { path: string; alt: string }> = {
-        Vaticano: {
-          path: '/src/assets/images/news_vatican_basilica_1797355525027.jpg',
-          alt: 'Plaza de San Pedro en el Vaticano',
-        },
-        'Iglesia en el Mundo': {
-          path: '/src/assets/images/hero_liturgy_altar_1797355524288.jpg',
-          alt: 'Capilla litúrgica y formación sacerdotal',
-        },
-        CEM: {
-          path: '/src/assets/images/news_mexico_basilica_1797355525921.jpg',
-          alt: 'Basílica de Guadalupe y Conferencia del Episcopado Mexicano',
-        },
-      };
-
-      const seenCategoriesCount: Record<string, number> = {};
-      const seenTitles = new Set<string>();
-      const normalized = parsed.items
-        .filter((item) => {
-          const titleKey = (item.title || '').trim().toLowerCase();
-          if (!titleKey || seenTitles.has(titleKey)) return false;
-          seenTitles.add(titleKey);
-          return true;
-        })
-        .map((item, idx) => {
-          const cat =
-            item.category === 'Vaticano' ||
-            item.category === 'Iglesia en el Mundo' ||
-            item.category === 'CEM' ||
-            item.category === 'México'
-              ? item.category
-              : 'Vaticano';
-          seenCategoriesCount[cat] = (seenCategoriesCount[cat] || 0) + 1;
-          const isLead = seenCategoriesCount[cat] === 1 && leadImageByCategory[cat];
-          const fallbackUrl = sanitizeHttpUrl(
-            citations[idx]?.url,
-            'https://www.vaticannews.va/es.html'
-          );
-          return {
-            id: `live-news-${idx}-${Date.now()}`,
-            category: cat,
-            title: item.title || 'Actualidad informativa',
-            date: item.date || date || 'Hoy',
-            sourceName: item.sourceName || 'Fuente verificada',
-            sourceUrl: sanitizeHttpUrl(item.sourceUrl, fallbackUrl),
-            bullets:
-              Array.isArray(item.bullets) && item.bullets.length > 0
-                ? item.bullets
-                : ['Información verificada en fuente oficial.'],
-            ...(isLead ? { imagePath: isLead.path, imageAlt: isLead.alt } : {}),
-          };
-        });
-
-      res.json({ items: normalized, citations });
+      res.json({ items: fallbackItems, citations: extractUrlCitations(interaction as Parameters<typeof extractUrlCitations>[0]) });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error al consultar noticias en vivo.';
       res.status(502).json({ error: message });
     }
   });
 
-  // Live grounded Pope Angelus / Regina Caeli synthesis by concrete points
+  // Live Pope Angelus / Regina Caeli synthesis & actual Vatican photograph for the selected date
   router.post('/angelus', async (req, res) => {
-    const ai = getAiClient();
-    if (!ai) {
-      res.status(503).json({
-        error:
-          'No hay clave de Gemini configurada en el servidor (GEMINI_API_KEY) para consultar el Ángelus más reciente en vivo.',
-      });
-      return;
-    }
-
-    const { date, season } = req.body ?? {};
+    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+    const yyyy = dateMatch ? Number(dateMatch[1]) : new Date().getFullYear();
+    const { season } = req.body ?? {};
     const isEaster = season === 'Pascua' || season === 'Tiempo Pascual';
 
     try {
+      const useLeoXiv = rawDate >= '2025-05-11' || yyyy >= 2026;
+      const pontiffSlug = useLeoXiv ? 'leo-xiv' : 'francesco';
+
+      const indexUrls = [
+        `https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy}.index.html`,
+        ...(isEaster
+          ? [`https://www.vatican.va/content/${pontiffSlug}/es/regina_coeli/${yyyy}.index.html`]
+          : []),
+      ];
+
+      const [indexPages, papaRss] = await Promise.all([
+        Promise.all(indexUrls.map((u) => fetchSafePageHtml(u, 6000))),
+        fetchSafePageHtml('https://www.vaticannews.va/es/papa.rss.xml', 5000),
+      ]);
+
+      const rssPopeImages = papaRss.ok
+        ? parseRssFeed(papaRss.html, 20).filter((a) => Boolean(a.imageUrl))
+        : [];
+
+      const allIndexLinks = indexPages
+        .filter((p) => p.ok)
+        .flatMap((p) => parseVaticanAngelusIndex(p.html));
+
+      // If requested year has no entries before target date (e.g. Jan 1–4), also try previous year index
+      if (allIndexLinks.length === 0 || allIndexLinks.every((l) => l.dateCompact > rawDate.replace(/-/g, ''))) {
+        const prevIndex = await fetchSafePageHtml(
+          `https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy - 1}.index.html`,
+          5000
+        );
+        if (prevIndex.ok) {
+          allIndexLinks.push(...parseVaticanAngelusIndex(prevIndex.html));
+        }
+      }
+
+      const targetLinks = selectAngelusLinksForDate(
+        allIndexLinks,
+        rawDate || new Date().toISOString().slice(0, 10),
+        3
+      );
+
+      if (targetLinks.length > 0) {
+        const docResults = await Promise.all(
+          targetLinks.map(async (link, idx) => {
+            const docPage = await fetchSafePageHtml(link.url, 6000);
+            if (!docPage.ok) return null;
+            const parsed = parseVaticanAngelusDocument(docPage.html, link.url, link.isReginaCaeli);
+            if (!parsed) return null;
+
+            let imageUrl: string | undefined;
+            if (parsed.multimediaUrl) {
+              const eventPage = await fetchSafePageHtml(parsed.multimediaUrl, 5000);
+              if (eventPage.ok) {
+                imageUrl = extractVaticanEventPhoto(eventPage.html);
+              }
+            }
+            if (!imageUrl && rssPopeImages[idx]?.imageUrl) {
+              imageUrl = rssPopeImages[idx].imageUrl;
+            }
+            if (!imageUrl && rssPopeImages[0]?.imageUrl) {
+              imageUrl = rssPopeImages[0].imageUrl;
+            }
+
+            return {
+              ...parsed.entry,
+              ...(imageUrl
+                ? {
+                    imageUrl,
+                    imageAlt: `${parsed.entry.popeName} durante el ${
+                      parsed.entry.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'
+                    } (${parsed.entry.dateLabel})`,
+                  }
+                : {}),
+            };
+          })
+        );
+
+        const validEntries = docResults.filter((e): e is NonNullable<typeof e> => Boolean(e));
+        if (validEntries.length > 0) {
+          res.json({
+            entries: validEntries,
+            citations: validEntries.map((e) => ({ url: e.sourceUrl, title: e.title })),
+          });
+          return;
+        }
+      }
+
+      // Secondary Gemini fallback only if Vatican archive HTML could not be reached
+      const ai = getAiClient();
+      if (!ai) {
+        res.status(503).json({
+          error: 'No se pudo consultar el archivo del Ángelus de la Santa Sede en este momento.',
+        });
+        return;
+      }
+
       const prompt = [
-        `Busca en vatican.va y vaticannews.va/es el ${isEaster ? 'Regina Caeli' : 'Ángelus'} más reciente del Papa alrededor de ${date || 'hoy'}.`,
-        `Responde ÚNICAMENTE con un JSON válido con el arreglo "entries" (2 a 3 entregas recientes, siendo la primera la más reciente) con esta forma:`,
-        `{"entries":[{"dateLabel":"...","liturgicalOccasion":"...","title":"...","popeName":"Santo Padre","summaryBullets":["punto concreto 1","punto concreto 2","punto concreto 3","punto concreto 4"],"keyQuote":"...","prayerIntention":"...","sourceName":"Vatican News / Santa Sede","sourceUrl":"https://...","isReginaCaeli":${isEaster}}]}`,
-        `Cada entrada debe tener una pequeña síntesis clara de 3 a 5 puntos concretos en español, cita breve fiel y URL real de la fuente oficial.`,
+        `Busca en vatican.va y vaticannews.va/es el ${isEaster ? 'Regina Caeli' : 'Ángelus'} del Papa más cercano a ${rawDate || 'hoy'}.`,
+        `Responde ÚNICAMENTE con JSON válido {"entries":[{"dateLabel":"...","liturgicalOccasion":"...","title":"...","popeName":"Papa León XIV","summaryBullets":["..."],"keyQuote":"...","prayerIntention":"...","sourceName":"Vatican News / Santa Sede","sourceUrl":"https://...","isReginaCaeli":${isEaster}}]}.`,
       ].join('\n');
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         input: prompt,
         tools: [{ type: 'google_search' }],
         store: false,
@@ -984,14 +1432,15 @@ export function createApiApp(): Express {
       const entries = parsed.entries.map((item, idx) => {
         const fallbackUrl = sanitizeHttpUrl(
           citations[idx]?.url,
-          'https://www.vaticannews.va/es/papa/angelus.html'
+          'https://www.vaticannews.va/es/papa.html'
         );
+        const fallbackPhoto = rssPopeImages[idx]?.imageUrl || rssPopeImages[0]?.imageUrl;
         return {
           id: `live-angelus-${idx}-${Date.now()}`,
-          dateLabel: item.dateLabel || date || 'Reciente',
+          dateLabel: item.dateLabel || rawDate || 'Reciente',
           liturgicalOccasion: item.liturgicalOccasion || 'Plaza de San Pedro',
           title: item.title || 'Ángelus del Santo Padre',
-          popeName: item.popeName || 'Santo Padre',
+          popeName: item.popeName || 'Papa León XIV',
           summaryBullets:
             Array.isArray(item.summaryBullets) && item.summaryBullets.length > 0
               ? item.summaryBullets
@@ -1002,6 +1451,7 @@ export function createApiApp(): Express {
           sourceName: item.sourceName || 'Vatican News (Español)',
           sourceUrl: sanitizeHttpUrl(item.sourceUrl, fallbackUrl),
           isReginaCaeli: Boolean(item.isReginaCaeli ?? isEaster),
+          ...(fallbackPhoto ? { imageUrl: fallbackPhoto, imageAlt: item.title || 'Santo Padre' } : {}),
         };
       });
 
@@ -1081,21 +1531,32 @@ export function createApiApp(): Express {
     const skipCount = Math.floor(numericOffset / themes.length) * 10;
 
     try {
-      const [cmaList, articList, vamList, wikiList] = await Promise.all([
+      const [cmaList, articList, vamList, wikiList, sdcasonList, cathLibList] = await Promise.all([
         fetchClevelandCandidates(activeTheme, skipCount),
         fetchArticCandidates(activeTheme, pageIndex),
         fetchVamCandidates(activeTheme, pageIndex),
         fetchWikimediaSacredCandidates(activeTheme),
+        fetchSdcasonCandidates(activeTheme),
+        fetchCatholicLibraryCandidates(dateSeed + numericOffset),
       ]);
 
-      // Interleave candidates from different museums for rich variety
+      // Prioritize Catholic sacred art collections & verified Christian museum paintings
       const combined: RawMuseumArtwork[] = [];
-      const maxLen = Math.max(cmaList.length, articList.length, vamList.length, wikiList.length);
+      const maxLen = Math.max(
+        cathLibList.length,
+        sdcasonList.length,
+        cmaList.length,
+        articList.length,
+        wikiList.length,
+        vamList.length
+      );
       for (let i = 0; i < maxLen; i++) {
+        if (cathLibList[i]) combined.push(cathLibList[i]);
+        if (sdcasonList[i]) combined.push(sdcasonList[i]);
         if (cmaList[i]) combined.push(cmaList[i]);
         if (articList[i]) combined.push(articList[i]);
-        if (vamList[i]) combined.push(vamList[i]);
         if (wikiList[i]) combined.push(wikiList[i]);
+        if (vamList[i]) combined.push(vamList[i]);
       }
 
       if (combined.length === 0) {
@@ -1305,6 +1766,23 @@ export function createApiApp(): Express {
         })
       );
 
+      // If no Vatican News card provided a portrait for the primary saint(s), look up historical iconography on Wikimedia Commons
+      if (!parsedSaints.some((s) => Boolean(s.imageUrl))) {
+        const primaryTargets = parsedSaints.slice(0, 2);
+        await Promise.all(
+          primaryTargets.map(async (saint, idx) => {
+            const portrait = await fetchSaintWikimediaPortrait(saint.name);
+            if (portrait) {
+              parsedSaints[idx] = {
+                ...parsedSaints[idx],
+                imageUrl: portrait.imageUrl,
+                imageCaption: portrait.imageCaption,
+              };
+            }
+          })
+        );
+      }
+
       const saints = parsedSaints.map(({ detailUrl: _omit, ...rest }) => rest);
 
       res.json({
@@ -1316,6 +1794,155 @@ export function createApiApp(): Express {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Error al consultar el santoral del día.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Live catalog of liturgical rituals from liturgiapapal.org
+  const RITUAL_CATEGORY_SOURCES: Array<{
+    category: Exclude<RitualCategory, 'Todos'>;
+    url: string;
+  }> = [
+    {
+      category: 'Libros y Rituales',
+      url: 'https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos.html',
+    },
+    {
+      category: 'Sacramentos',
+      url: 'https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentos.html',
+    },
+    {
+      category: 'Sacramentales',
+      url: 'https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentales.html',
+    },
+    {
+      category: 'Liturgia Episcopal',
+      url: 'https://liturgiapapal.org/index.php/manual-de-liturgia/liturgia-episcopal.html',
+    },
+    {
+      category: 'Ritos del Año',
+      url: 'https://liturgiapapal.org/index.php/manual-de-liturgia/ritos-durante-el-a%C3%B1o.html',
+    },
+  ];
+
+  let ritualCatalogCache: { expiresAt: number; items: RitualSummary[] } | null = null;
+  const ritualDetailCache = new Map<string, { expiresAt: number; detail: RitualDetail }>();
+
+  router.all('/rituales', async (_req, res) => {
+    try {
+      if (ritualCatalogCache && ritualCatalogCache.expiresAt > Date.now()) {
+        res.json({
+          items: ritualCatalogCache.items,
+          sourceUrl: 'https://liturgiapapal.org/',
+        });
+        return;
+      }
+
+      // Fetch in two gentle waves so liturgiapapal.org doesn't drop simultaneous sockets
+      const firstWave = await Promise.all(
+        RITUAL_CATEGORY_SOURCES.slice(0, 3).map(async (src) => ({
+          category: src.category,
+          page: await fetchSafePageHtml(src.url, 11000),
+        }))
+      );
+      const secondWave = await Promise.all(
+        RITUAL_CATEGORY_SOURCES.slice(3).map(async (src) => ({
+          category: src.category,
+          page: await fetchSafePageHtml(src.url, 11000),
+        }))
+      );
+      const pages = [...firstWave, ...secondWave];
+
+      const seenUrls = new Set<string>();
+      const items: RitualSummary[] = [];
+      const countsByCategory = new Map<Exclude<RitualCategory, 'Todos'>, number>();
+
+      for (const { category, page } of pages) {
+        if (!page.ok) continue;
+        const parsed = parseLiturgiaPapalCategoryList(page.html, category, 20);
+        for (const item of parsed) {
+          if (seenUrls.has(item.url)) continue;
+          seenUrls.add(item.url);
+          items.push(item);
+          countsByCategory.set(category, (countsByCategory.get(category) ?? 0) + 1);
+        }
+      }
+
+      // Guarantee every category stays populated even if a single upstream wave times out
+      for (const src of RITUAL_CATEGORY_SOURCES) {
+        if ((countsByCategory.get(src.category) ?? 0) === 0) {
+          for (const seedItem of LITURGIA_PAPAL_RITUALS_SEED) {
+            if (seedItem.category !== src.category || seenUrls.has(seedItem.url)) continue;
+            seenUrls.add(seedItem.url);
+            items.push(seedItem);
+          }
+        }
+      }
+
+      ritualCatalogCache = {
+        expiresAt: Date.now() + 30 * 60 * 1000,
+        items,
+      };
+
+      res.json({
+        items,
+        sourceUrl: 'https://liturgiapapal.org/',
+      });
+    } catch {
+      res.json({
+        items: LITURGIA_PAPAL_RITUALS_SEED,
+        sourceUrl: 'https://liturgiapapal.org/',
+      });
+    }
+  });
+
+  // Fetch & structure an individual ritual page from liturgiapapal.org
+  router.post('/rituales/detail', async (req, res) => {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const safeUrl = isSafeLiturgiaPapalUrl(rawUrl);
+    if (!safeUrl) {
+      res.status(400).json({ error: 'URL de ritual inválida o fuera de liturgiapapal.org.' });
+      return;
+    }
+
+    const rawCategory = req.body?.category;
+    const category: Exclude<RitualCategory, 'Todos'> =
+      rawCategory === 'Libros y Rituales' ||
+      rawCategory === 'Sacramentos' ||
+      rawCategory === 'Sacramentales' ||
+      rawCategory === 'Liturgia Episcopal' ||
+      rawCategory === 'Ritos del Año'
+        ? rawCategory
+        : 'Sacramentos';
+
+    try {
+      const cached = ritualDetailCache.get(safeUrl);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.json({ ritual: cached.detail });
+        return;
+      }
+
+      const page = await fetchSafePageHtml(safeUrl, 12000);
+      if (!page.ok) {
+        res.status(502).json({ error: 'No se pudo descargar el texto de este ritual.' });
+        return;
+      }
+
+      const detail = parseLiturgiaPapalRitualArticle(page.html, safeUrl, category);
+      if (!detail) {
+        res.status(404).json({ error: 'No se encontró contenido estructurado en este ritual.' });
+        return;
+      }
+
+      ritualDetailCache.set(safeUrl, {
+        expiresAt: Date.now() + 30 * 60 * 1000,
+        detail,
+      });
+
+      res.json({ ritual: detail });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Error al leer el ritual desde liturgiapapal.org.';
       res.status(502).json({ error: message });
     }
   });

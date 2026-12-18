@@ -867,49 +867,244 @@ export function buildDailySantoral(day: LiturgicalDayInfo): SaintEntry[] {
   ];
 }
 
-export function buildDailyReflections(day: LiturgicalDayInfo): PatristicReflection[] {
-  return [
+export function buildDailyReflections(
+  day: LiturgicalDayInfo,
+  readings?: DailyReadings
+): PatristicReflection[] {
+  const dayParts = day.date.split('-').map(Number);
+  const daySeed = (dayParts[0] || 2026) * 372 + (dayParts[1] || 1) * 31 + (dayParts[2] || 1);
+
+  const primeraCit = readings?.primeraLectura.citation || 'la Primera Lectura del día';
+  const salmoCit = readings?.salmoResponsorial.citation || 'el Salmo Responsorial';
+  const evangelioCit = readings?.evangelio.citation || 'el Santo Evangelio';
+  const evangelioTitle = readings?.evangelio.title || day.celebrationTitle;
+  const primeraSnippet = readings?.primeraLectura.paragraphs?.[0]?.slice(0, 140) ?? '';
+  const evangelioSnippet = readings?.evangelio.paragraphs?.[0]?.slice(0, 140) ?? '';
+
+  const apostolicPool: Array<{
+    author: string;
+    eraOrRole: string;
+    sourceWork: string;
+    titlePrefix: string;
+    quote: string;
+    theme: string;
+    practice: string;
+  }> = [
     {
-      id: 'ref-apostolico',
-      tradition: 'Padres Apostólicos',
       author: 'San Ignacio de Antioquía',
       eraOrRole: 'Padre Apostólico · Obispo y Mártir (c. 107)',
-      title: 'Obras visibles, coherencia interior y fidelidad hasta el fin',
       sourceWork: 'Carta a los Efesios, 14-15',
+      titlePrefix: 'Coherencia entre la Palabra proclamada y la vida',
       quote:
         '«Es mejor callar y ser, que hablar y no ser. Bueno es enseñar, si el que habla practica lo que dice.»',
-      reflection:
-        `A la luz del camino litúrgico de ${day.weekLabel}, San Ignacio advierte contra la fractura entre la palabra pronunciada y la obediencia concreta del corazón. Para el seminarista, estudiar teología y proclamar la Palabra exige permitir que el Evangelio transforme primero las decisiones cotidianas.`,
-      pastoralApplication:
-        'Revisar hoy en el examen particular si nuestra respuesta a Dios ha sido un "sí" de labios o un servicio humilde en la comunidad.',
+      theme: 'unir el estudio teológico y la proclamación de la Palabra con la obediencia concreta del corazón',
+      practice: 'Revisar hoy en el examen particular si nuestra respuesta a Dios en las lecturas fue solo de labios o de servicio humilde.',
     },
     {
-      id: 'ref-doctor',
-      tradition: 'Doctores de la Iglesia',
+      author: 'San Clemente Romano',
+      eraOrRole: 'Padre Apostólico · Obispo de Roma (c. 96)',
+      sourceWork: 'Primera Carta a los Corintios, 13-16',
+      titlePrefix: 'Mansedumbre y orden apostólico ante la Palabra',
+      quote:
+        '«Cristo pertenece a los de espíritu humilde, no a los que se exaltan sobre su rebaño.»',
+      theme: 'leer la Sagrada Escritura desde la comunión eclesial y la mansedumbre del siervo',
+      practice: 'Acoger con humildad las correcciones fraternas y orar por la unidad de tu comunidad de seminario.',
+    },
+    {
+      author: 'San Policarpo de Esmirna',
+      eraOrRole: 'Padre Apostólico · Discípulo de San Juan (c. 155)',
+      sourceWork: 'Carta a los Filipenses, 2-4',
+      titlePrefix: 'Fidelidad perseverante al Evangelio escuchado',
+      quote:
+        '«Recordemos lo que el Señor enseñó: no juzguéis y no seréis juzgados; perdonad y seréis perdonados.»',
+      theme: 'custodiar la enseñanza recibida de los Apóstoles como norma diaria de discernimiento vocacional',
+      practice: 'Dedicar quince minutos de silencio ante el Sagrario rumiando una sola frase del Evangelio del día.',
+    },
+    {
+      author: 'Didajé (Doctrina de los Doce Apóstoles)',
+      eraOrRole: 'Tradición Apostólica Primitiva (Siglo I–II)',
+      sourceWork: 'Didajé, I-IV',
+      titlePrefix: 'El camino de la vida frente al anuncio bíblico',
+      quote:
+        '«Dos caminos hay: uno de la vida y otro de la muerte; grande es la diferencia entre ambos.»',
+      theme: 'discernir en las lecturas de hoy qué opciones concretas conducen a la caridad evangélica',
+      practice: 'Hacer hoy una obra concreta de misericordia oculta inspirada en la Palabra del día.',
+    },
+    {
+      author: 'Carta a Diogneto',
+      eraOrRole: 'Escrito Patrístico Apostólico (Siglo II)',
+      sourceWork: 'A Diogneto, V-VI',
+      titlePrefix: 'Los discípulos como alma del mundo en la Palabra',
+      quote:
+        '«Lo que el alma es en el cuerpo, eso son los cristianos en el mundo.»',
+      theme: 'llevar la luz de la Escritura a la vida ordinaria sin mundanidad ni fuga del mundo',
+      practice: 'Ofrecer el estudio y la convivencia de hoy por quienes aún no conocen el Evangelio.',
+    },
+  ];
+
+  const doctorPool: Array<{
+    author: string;
+    eraOrRole: string;
+    sourceWork: string;
+    titlePrefix: string;
+    quote: string;
+    theme: string;
+    practice: string;
+  }> = [
+    {
       author: 'San Agustín de Hipona',
       eraOrRole: 'Doctor de la Iglesia · Obispo (354–430)',
-      title: 'La humildad como cimiento de la espera y del ministerio',
-      sourceWork: 'Sermón 185 y Comentario al Salmo 33',
+      sourceWork: 'Sermón 185 y Enarrationes in Psalmos',
+      titlePrefix: 'La humildad como escuela de escucha bíblica',
       quote:
         '«Si quieres alcanzar la altura de Dios, construye primero el cimiento profundo de la humildad.»',
-      reflection:
-        'Comenta San Agustín que los soberbios rechazan la sencillez del camino de Cristo porque confían en su propia justicia, mientras los humildes acogen con alegría la corrección y el llamado de la gracia.',
-      pastoralApplication:
-        'Cultivar la docilidad en la dirección espiritual y la cercanía hacia los más sencillos de la parroquia o apostolado.',
+      theme: 'descubrir a Cristo escondido en el Antiguo Testamento y revelado plenamente en el Evangelio',
+      practice: 'Anotar en tu cuaderno espiritual qué pecado o orgullo te impide hoy recibir con docilidad esta Palabra.',
     },
     {
-      id: 'ref-magisterio',
-      tradition: 'Magisterio',
-      author: 'Concilio Vaticano II y Pastores Dabo Vobis',
-      eraOrRole: 'Magisterio de la Iglesia · Formación Sacerdotal',
-      title: 'La Liturgia de las Horas como escuela del corazón sacerdotal',
-      sourceWork: 'Sacrosanctum Concilium 84-90 · Pastores Dabo Vobis 48',
+      author: 'San Juan Crisóstomo',
+      eraOrRole: 'Doctor de la Iglesia · Patriarca (347–407)',
+      sourceWork: 'Homilías sobre el Evangelio y el Sacerdocio',
+      titlePrefix: 'El ambón y la mesa de la Palabra viva',
       quote:
-        '«La oración litúrgica de las Horas es verdamente la voz de la misma Esposa que habla al Esposo, y la oración de Cristo con su Cuerpo al Padre.»',
-      reflection:
-        'El Magisterio recuerda que quien se prepara al presbiterado no reza el Oficio Divino como un mero requisito privado, sino en nombre de toda la Iglesia y en comunión con los que no pueden o no saben orar.',
-      pastoralApplication:
-        'Preparar con antelación las antífonas y salmos de Laudes y Vísperas para orar sin prisa y con sentido eclesial.',
+        '«No despreciemos la escucha de las Escrituras; de ellas brota el manantial que sana nuestras heridas.»',
+      theme: 'preparar la proclamación y futura predicación desde la oración frecuente con el texto sagrado',
+      practice: 'Leer en voz alta el Evangelio de hoy cuidando la dicción, el sentido y la unción espiritual.',
+    },
+    {
+      author: 'Santo Tomás de Aquino',
+      eraOrRole: 'Doctor Angélico · Presbítero (1225–1274)',
+      sourceWork: 'Suma Teológica · Catena Aurea',
+      titlePrefix: 'Fe y razón iluminadas por la Escritura de hoy',
+      quote:
+        '«La gracia no destruye la naturaleza, sino que la supone y la eleva a su plenitud.»',
+      theme: 'unir el rigor intelectual del estudio teológico con la contemplación amorosa de Cristo',
+      practice: 'Antes de abrir los libros académicos de hoy, encomendar la inteligencia a la luz de la Primera Lectura.',
+    },
+    {
+      author: 'San León Magno',
+      eraOrRole: 'Doctor de la Iglesia · Papa (c. 400–461)',
+      sourceWork: 'Sermones sobre el Año Litúrgico',
+      titlePrefix: 'El misterio celebrado hoy en la liturgia',
+      quote:
+        '«Lo que era visible en nuestro Redentor ha pasado a los sacramentos de la Iglesia.»',
+      theme: 'comprender que el pasaje evangélico de hoy no es mero recuerdo histórico, sino gracia presente',
+      practice: 'Participar en la Eucaristía poniendo tu intención en comunión con el Salmo Responsorial del día.',
+    },
+    {
+      author: 'San Gregorio Magno',
+      eraOrRole: 'Doctor de la Iglesia · Papa (540–604)',
+      sourceWork: 'Regla Pastoral y Homilías sobre los Evangelios',
+      titlePrefix: 'La Escritura crece con quien la lee y medita',
+      quote:
+        '«Las palabras sagradas crecen de algún modo con el mismo que las lee.»',
+      theme: 'dejar que las pruebas del día iluminen el sentido profundo de las lecturas proclamadas',
+      practice: 'Compartir en el diálogo fraterno una luz concreta que te haya dejado el texto sagrado de hoy.',
+    },
+    {
+      author: 'San Juan de la Cruz',
+      eraOrRole: 'Doctor Místico · Presbítero Carmelita (1542–1591)',
+      sourceWork: 'Subida del Monte Carmelo y Dichos de Luz y Amor',
+      titlePrefix: 'Escuchar en silencio la Palabra única del Padre',
+      quote:
+        '«Una palabra habló el Padre, que fue su Hijo, y ésta habla siempre en eterno silencio.»',
+      theme: 'purificar los deseos dispersos para acoger con paz el llamado del Evangelio del día',
+      practice: 'Guardar silencio interior al caminar entre las aulas y la capilla repitiendo el estribillo del Salmo.',
+    },
+  ];
+
+  const magisteriumPool: Array<{
+    author: string;
+    eraOrRole: string;
+    sourceWork: string;
+    titlePrefix: string;
+    quote: string;
+    theme: string;
+    practice: string;
+  }> = [
+    {
+      author: 'Concilio Vaticano II',
+      eraOrRole: 'Constitución Dogmática Dei Verbum',
+      sourceWork: 'Dei Verbum, 21-25',
+      titlePrefix: 'Frecuentar el texto sagrado para conocer a Cristo',
+      quote:
+        '«El desconocimiento de las Escrituras es desconocimiento de Cristo.» (DV 25)',
+      theme: 'volver la Lectio Divina el eje vertebrador de la formación sacerdotal y pastoral',
+      practice: 'Preparar desde hoy la meditación bíblica de la siguiente jornada siguiendo el método Lectio-Meditatio-Oratio-Contemplatio.',
+    },
+    {
+      author: 'San Juan Pablo II',
+      eraOrRole: 'Magisterio sobre la Formación Sacerdotal',
+      sourceWork: 'Pastores Dabo Vobis, 26 y 47',
+      titlePrefix: 'Configuración pastoral con Cristo mediante su Palabra',
+      quote:
+        '«La vida espiritual del sacerdote está marcada por la caridad pastoral y el trato vivo con la Palabra.»',
+      theme: 'leer las lecturas del día pensando en las familias y comunidades que esperan consuelo',
+      practice: 'Formular una prex concreta por tu diócesis y seminario a partir de la enseñanza evangélica de hoy.',
+    },
+    {
+      author: 'Benedicto XVI',
+      eraOrRole: 'Exhortación Apostólica Postsinodal',
+      sourceWork: 'Verbum Domini, 72-86',
+      titlePrefix: 'Del texto bíblico a la liturgia y al servicio',
+      quote:
+        '«El cristianismo es la religión de la Palabra de Dios, no de un libro mudo, sino del Verbo encarnado.»',
+      theme: 'conectar la exégesis bíblica con la Liturgia de las Horas y la eucaristía del día',
+      practice: 'Unir la Primera Lectura y el Evangelio de hoy en una sola síntesis orante para tu libreta espiritual.',
+    },
+    {
+      author: 'Conferencia del Episcopado Mexicano (CEM)',
+      eraOrRole: 'Magisterio Pastoral en México',
+      sourceWork: 'Proyecto Global de Pastoral · Ratio Fundamentalis',
+      titlePrefix: 'Testimonio eclesial en las realidades de México',
+      quote:
+        '«La Palabra proclamada en cada Eucaristía nos envía como constructores de paz y reconciliación.»',
+      theme: 'encarnar las lecturas de hoy en la cercanía a los más vulnerables de nuestra tierra mexicana',
+      practice: 'Encomendar bajo el amparo de Santa María de Guadalupe a los presbíteros y vocaciones de México.',
+    },
+  ];
+
+  const ap = apostolicPool[daySeed % apostolicPool.length];
+  const doc = doctorPool[(daySeed + 2) % doctorPool.length];
+  const mag = magisteriumPool[(daySeed + 1) % magisteriumPool.length];
+
+  return [
+    {
+      id: `ref-apostolico-${day.date}`,
+      tradition: 'Padres Apostólicos',
+      author: ap.author,
+      eraOrRole: ap.eraOrRole,
+      title: `${ap.titlePrefix} (${primeraCit})`,
+      sourceWork: ap.sourceWork,
+      quote: ap.quote,
+      reflection: `Al meditar la Primera Lectura de hoy (${primeraCit})${
+        primeraSnippet ? ` —«${primeraSnippet}…»—` : ''
+      } dentro del tiempo de ${day.season} (${day.celebrationTitle}), ${ap.author} invita al seminarista a ${ap.theme}.`,
+      pastoralApplication: ap.practice,
+    },
+    {
+      id: `ref-doctor-${day.date}`,
+      tradition: 'Doctores de la Iglesia',
+      author: doc.author,
+      eraOrRole: doc.eraOrRole,
+      title: `${doc.titlePrefix} (${evangelioCit})`,
+      sourceWork: doc.sourceWork,
+      quote: doc.quote,
+      reflection: `En torno al Evangelio de hoy (${evangelioCit}: «${evangelioTitle}»)${
+        evangelioSnippet ? ` y en sintonía con ${salmoCit},` : ','
+      } ${doc.author} enseña a ${doc.theme}.`,
+      pastoralApplication: doc.practice,
+    },
+    {
+      id: `ref-magisterio-${day.date}`,
+      tradition: 'Magisterio',
+      author: mag.author,
+      eraOrRole: mag.eraOrRole,
+      title: `${mag.titlePrefix} · ${day.formattedDate}`,
+      sourceWork: mag.sourceWork,
+      quote: mag.quote,
+      reflection: `A partir del binomio bíblico de hoy (${primeraCit} y ${evangelioCit}) en ${day.weekLabel}, el Magisterio nos llama a ${mag.theme}.`,
+      pastoralApplication: mag.practice,
     },
   ];
 }
@@ -1005,7 +1200,7 @@ export function buildDailyLiturgyBundle(dateStr: string): DailyLiturgyBundle {
   const readingsPropio = buildDailyReadings(day, 'propio_santo');
   const jaculatorias = extractJaculatoriasFromEuchology(day, euchology);
   const saints = buildDailySantoral(day);
-  const reflections = buildDailyReflections(day);
+  const reflections = buildDailyReflections(day, readingsFeria);
   const defaultMoniciones = adaptMonicionesLocally(day, readingsFeria, 'Celebración ferial ordinaria');
   const news = buildDefaultNews(day);
   const angelusEntries = buildAngelusForDay(day);

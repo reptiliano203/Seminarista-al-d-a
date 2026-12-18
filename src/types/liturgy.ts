@@ -6,6 +6,7 @@ export type AppRoute =
   | 'angelus'
   | 'reflexiones'
   | 'moniciones'
+  | 'rituales'
   | 'noticias';
 
 export interface AngelusEntry {
@@ -19,6 +20,8 @@ export interface AngelusEntry {
   prayerIntention: string;
   sourceName: string;
   sourceUrl: string;
+  imageUrl?: string;
+  imageAlt?: string;
   isReginaCaeli?: boolean;
 }
 
@@ -208,6 +211,8 @@ export interface SaintEntry {
   isMexicanOrCEM: boolean;
   sourceName?: string;
   sourceUrl?: string;
+  imageUrl?: string;
+  imageCaption?: string;
 }
 
 export interface LiveSantoralResponse {
@@ -282,3 +287,31 @@ export interface DailyLiturgyBundle {
   news: NewsItem[];
   angelusEntries: AngelusEntry[];
 }
+
+export type RitualCategory =
+  | 'Todos'
+  | 'Libros y Rituales'
+  | 'Sacramentos'
+  | 'Sacramentales'
+  | 'Liturgia Episcopal'
+  | 'Ritos del Año';
+
+export interface RitualSummary {
+  id: string;
+  title: string;
+  category: Exclude<RitualCategory, 'Todos'>;
+  url: string;
+  sourceName: string;
+  summary?: string;
+}
+
+export interface RitualSectionBlock {
+  rubricHeading?: string;
+  paragraphs: string[];
+}
+
+export interface RitualDetail extends RitualSummary {
+  imageUrl?: string;
+  sections: RitualSectionBlock[];
+}
+

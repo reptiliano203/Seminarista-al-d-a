@@ -9,6 +9,7 @@ import type {
 
 interface ReflectionsAndJaculatoriasProps {
   day: LiturgicalDayInfo;
+  readingCitations?: string;
   reflections: PatristicReflection[];
   traditionFilter: TraditionFilter;
   onTraditionChange: (filter: TraditionFilter) => void;
@@ -32,6 +33,7 @@ const TRADITION_TABS: TraditionFilter[] = [
 
 export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProps> = ({
   day,
+  readingCitations,
   reflections,
   traditionFilter,
   onTraditionChange,
@@ -57,31 +59,37 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 underline underline-offset-4 cursor-pointer py-1"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A5046] hover:text-[#9E1C20] underline underline-offset-4 cursor-pointer py-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Volver al resumen general</span>
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-stone-200">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
-              03 · Patrística, Doctores y Magisterio · {day.formattedDate}
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+              05 · Patrística, Doctores y Magisterio · {day.formattedDate}
             </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-stone-950">
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
               Reflexiones de las Lecturas y Jaculatorias
             </h1>
-            <p className="mt-2 text-sm text-stone-600 max-w-2xl">
-              Meditación teológica y pastoral desde la Tradición viva de la Iglesia, junto con jaculatorias breves tomadas de la eucología del día.
+            <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
+              Meditación teológica y pastoral renovada cada jornada sobre las lecturas del día, acompañada de jaculatorias breves tomadas de la eucología.
             </p>
+            {readingCitations && (
+              <p className="mt-2 text-xs text-[#1C1815]">
+                <span className="font-semibold text-[#9E1C20]">Lecturas meditadas hoy: </span>
+                <span className="font-mono">{readingCitations}</span>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div
               role="tablist"
               aria-label="Filtrar reflexiones por fuente"
-              className="flex flex-wrap items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-md"
+              className="flex flex-wrap items-center gap-1 p-1 bg-[#EFE9DC] border border-[#DFD5C3] rounded-sm"
             >
               {TRADITION_TABS.map((tab) => {
                 const isActive = traditionFilter === tab;
@@ -94,8 +102,8 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
                     onClick={() => onTraditionChange(tab)}
                     className={`px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-white text-stone-950 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-950'
+                        ? 'bg-[#FCFBF7] text-[#9E1C20] border border-[#D4C7B2] font-semibold'
+                        : 'text-[#5A5046] hover:text-[#1C1815]'
                     }`}
                   >
                     {tab}
@@ -108,7 +116,7 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
               type="button"
               onClick={onGenerateAiReflections}
               disabled={reflectionsLoading}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-stone-800 bg-white hover:bg-stone-50 border border-stone-300 rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] rounded-sm transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${reflectionsLoading ? 'animate-spin' : ''}`} />
               <span>
@@ -121,7 +129,7 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
         {reflectionsError && (
           <div
             role="alert"
-            className="mt-6 p-4 border border-rose-200 bg-rose-50/70 text-rose-900 text-sm rounded-md"
+            className="mt-6 p-4 border border-[#9E1C20]/40 bg-[#F9EDED] text-[#7D1418] text-sm rounded-sm"
           >
             {reflectionsError}
           </div>
@@ -132,36 +140,36 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
           {visibleReflections.map((item) => (
             <article
               key={item.id}
-              className="bg-white border border-stone-200 rounded-sm p-6 flex flex-col justify-between"
+              className="bg-[#FCFBF7] border border-[#DFD5C3] border-t-2 border-t-[#9E1C20] rounded-sm p-6 flex flex-col justify-between"
             >
               <div>
-                <div className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
-                  <span className="font-semibold text-stone-800">{item.tradition}</span>
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
+                  <span className="font-semibold text-[#9E1C20]">{item.tradition}</span>
                   <span aria-hidden="true">·</span>
                   <span>{item.sourceWork}</span>
                 </div>
 
-                <h2 className="mt-3 font-serif text-2xl font-semibold text-stone-950 leading-snug">
+                <h2 className="mt-3 font-serif text-xl sm:text-2xl font-semibold text-[#1C1815] leading-snug">
                   {item.title}
                 </h2>
-                <p className="mt-1 text-xs font-medium text-stone-600">
+                <p className="mt-1 text-xs font-medium text-[#5A5046]">
                   {item.author} — {item.eraOrRole}
                 </p>
 
-                <blockquote className="mt-4 py-3 border-t border-b border-stone-200 font-serif italic text-lg text-stone-900 leading-relaxed">
+                <blockquote className="mt-4 py-3 border-t border-b border-[#DFD5C3] font-serif italic text-base text-[#1C1815] leading-relaxed">
                   {item.quote}
                 </blockquote>
 
-                <p className="mt-4 text-sm text-stone-700 leading-relaxed">
+                <p className="mt-4 text-sm text-[#1C1815] leading-relaxed">
                   {item.reflection}
                 </p>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-stone-100">
-                <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+              <div className="mt-5 pt-4 border-t border-[#DFD5C3]/80">
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
                   Aplicación al seminario
                 </p>
-                <p className="mt-1.5 text-sm text-stone-800 leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#1C1815] leading-relaxed">
                   {item.pastoralApplication}
                 </p>
               </div>
@@ -170,17 +178,17 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
         </div>
 
         {/* Jaculatorias del Día Picker */}
-        <div className="mt-12 bg-white border border-stone-200 rounded-sm p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-stone-200">
+        <div className="mt-12 bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#DFD5C3]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
                 Oración breve para la jornada
               </p>
-              <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-stone-950">
+              <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815]">
                 Opciones de Jaculatoria del Día (Eucología CEM)
               </h2>
             </div>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-[#5A5046]">
               Elige una jaculatoria para repetir en los cambios de actividad o ante el Sagrario.
             </p>
           </div>
@@ -194,28 +202,28 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
                   key={jac.id}
                   className={`p-5 rounded-sm border transition-colors flex flex-col justify-between ${
                     isSelected
-                      ? 'border-stone-900 bg-[#FAFAF9]'
-                      : 'border-stone-200 bg-white'
+                      ? 'border-[#9E1C20] bg-[#F3EEE3]'
+                      : 'border-[#DFD5C3] bg-[#F8F5EE]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
-                      <span className="font-semibold text-stone-800">{jac.moment}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#5A5046]">
+                      <span className="font-semibold text-[#9E1C20]">{jac.moment}</span>
                       <span>{jac.euchologySource}</span>
                     </div>
-                    <p className="mt-2.5 font-serif italic text-xl text-stone-950 leading-snug">
+                    <p className="mt-2.5 font-serif italic text-lg sm:text-xl text-[#1C1815] leading-snug">
                       «{jac.text}»
                     </p>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-3">
+                  <div className="mt-4 pt-3 border-t border-[#DFD5C3]/80 flex items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => onSelectJaculatoria(jac.id)}
-                      className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         isSelected
-                          ? 'bg-stone-900 text-white'
-                          : 'bg-stone-100 text-stone-800 hover:bg-stone-200'
+                          ? 'bg-[#9E1C20] text-[#FCFBF7]'
+                          : 'bg-[#FCFBF7] text-[#1C1815] hover:bg-[#EAE1D0] border border-[#D4C7B2]'
                       }`}
                     >
                       {isSelected ? 'Elegida para hoy' : 'Elegir para hoy'}
@@ -225,16 +233,16 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
                       type="button"
                       onClick={() => onCopyJaculatoriaText(jac.text, jac.id)}
                       aria-label={`Copiar jaculatoria de la ${jac.moment}`}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-stone-700 hover:text-stone-950 border border-stone-300 rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#FCFBF7] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {isCopied ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-800" />
+                          <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
                           <span>Copiada</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-3.5 h-3.5 text-[#9E1C20]" />
                           <span>Copiar</span>
                         </>
                       )}

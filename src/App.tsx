@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   adaptMonicionesLocally,
   buildDailyLiturgyBundle,
+  buildDailyReflections,
   buildEuchologyForDay,
   buildHourPreparation,
   formatIsoDate,
@@ -9,6 +10,10 @@ import {
   selectSacredArtworkForDay,
 } from './lib/liturgyEngine';
 import { mergeSantoralLists } from './lib/santoralParser';
+import {
+  DEFAULT_RITUAL_DETAIL,
+  LITURGIA_PAPAL_RITUALS_SEED,
+} from './lib/ritualesSeed';
 import type {
   AngelusEntry,
   AppRoute,
@@ -23,6 +28,8 @@ import type {
   NewsItem,
   PatristicReflection,
   ReadingsSourceId,
+  RitualDetail,
+  RitualSummary,
   SacredArtwork,
   SaintEntry,
   SavedPreparation,
@@ -36,6 +43,7 @@ import { SantoralSection } from './components/SantoralSection';
 import { AngelusSection } from './components/AngelusSection';
 import { ReflectionsAndJaculatorias } from './components/ReflectionsAndJaculatorias';
 import { MonicionesSection } from './components/MonicionesSection';
+import { RitualesSection } from './components/RitualesSection';
 import { NewsSection } from './components/NewsSection';
 import { SavedPreparationsDrawer } from './components/SavedPreparationsDrawer';
 
@@ -50,8 +58,17 @@ const VALID_ROUTES: AppRoute[] = [
   'angelus',
   'reflexiones',
   'moniciones',
+  'rituales',
   'noticias',
 ];
+
+const RANK_LABELS: Record<CelebrationRank, string> = {
+  solemnidad: 'Solemnidad',
+  fiesta: 'Fiesta',
+  memoria_obligatoria: 'Memoria obligatoria',
+  memoria_libre: 'Memoria libre',
+  feria: 'Feria',
+};
 
 function parseRouteFromHash(): AppRoute {
   try {
@@ -79,12 +96,13 @@ function readSavedPreparations(): SavedPreparation[] {
 
 const MOBILE_TABS: Array<{ route: AppRoute; label: string }> = [
   { route: 'inicio', label: 'Inicio' },
-  { route: 'liturgia', label: 'Liturgia' },
+  { route: 'liturgia', label: 'Liturgia de las Horas' },
   { route: 'lecturas', label: 'Lecturas' },
   { route: 'santoral', label: 'Santoral' },
   { route: 'angelus', label: 'Ángelus' },
   { route: 'reflexiones', label: 'Reflexiones' },
   { route: 'moniciones', label: 'Moniciones' },
+  { route: 'rituales', label: 'Rituales' },
   { route: 'noticias', label: 'Noticias' },
 ];
 
@@ -174,11 +192,21 @@ export default function App() {
   const [newsItems, setNewsItems] = useState<NewsItem[]>(bundle.news);
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsError, setNewsError] = useState<string | null>(null);
+  const hasLiveNewsLoadedRef = useRef(false);
 
   // Angelus state
   const [angelusEntries, setAngelusEntries] = useState<AngelusEntry[]>(bundle.angelusEntries);
   const [angelusLoading, setAngelusLoading] = useState(false);
   const [angelusError, setAngelusError] = useState<string | null>(null);
+
+  // Rituales state (liturgiapapal.org)
+  const [ritualsCatalog, setRitualsCatalog] = useState<RitualSummary[]>(LITURGIA_PAPAL_RITUALS_SEED);
+  const [ritualsCatalogLoading, setRitualsCatalogLoading] = useState(false);
+  const [ritualsCatalogError, setRitualsCatalogError] = useState<string | null>(null);
+  const [selectedRitualUrl, setSelectedRitualUrl] = useState<string>(DEFAULT_RITUAL_DETAIL.url);
+  const [activeRitualDetail, setActiveRitualDetail] = useState<RitualDetail | null>(DEFAULT_RITUAL_DETAIL);
+  const [ritualDetailLoading, setRitualDetailLoading] = useState(false);
+  const [ritualDetailError, setRitualDetailError] = useState<string | null>(null);
 
   // Saved preparations state
   const [savedPreparations, setSavedPreparations] = useState<SavedPreparation[]>(() =>
@@ -215,7 +243,9 @@ export default function App() {
     setLiveLiturgySummary(null);
     setLiveLiturgySources([]);
     setLiveLiturgyError(null);
-    setNewsItems(bundle.news);
+    if (!hasLiveNewsLoadedRef.current) {
+      setNewsItems(bundle.news);
+    }
     setAngelusEntries(bundle.angelusEntries);
     setAngelusError(null);
     const nextOccasion =
@@ -405,6 +435,149 @@ export default function App() {
 
   const activeSaints = liveSaints ?? bundle.saints;
 
+  // Keep daily reflections tied to the selected day & its active readings
+  useEffect(() => {
+    const readingLocal = buildDailyReflections(bundle.day, activeReadings);
+    setReflections(readingLocal);
+    setReflectionsError(null);
+  }, [
+    bundle.day,
+    activeReadings.primeraLectura.citation,
+    activeReadings.salmoResponsorial.citation,
+    activeReadings.evangelio.citation,
+    activeReadings.primeraLectura.paragraphs,
+    activeReadings.evangelio.paragraphs,
+    activeReadings.salmoResponsorial.response,
+  ]);
+
+  // Synchronize Angelus speech & current Pope photo automatically when selected date changes
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setAngelusLoading(true);
+    setAngelusError(null);
+
+    fetch('/api/angelus', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({ date: bundle.day.date, season: bundle.day.season }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { entries?: AngelusEntry[] } | null) => {
+        if (!active) return;
+        if (Array.isArray(data?.entries) && data.entries.length > 0) {
+          setAngelusEntries(data.entries);
+        }
+      })
+      .catch(() => {
+        // Keep local bundle entries if offline
+      })
+      .finally(() => {
+        if (active) setAngelusLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [bundle.day.date, bundle.day.season]);
+
+  // Load real EWTN News / Vatican / CEM / Mexico news with photos on initial load
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setNewsLoading(true);
+
+    fetch('/api/news', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({ date: selectedDate }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: NewsItem[] } | null) => {
+        if (!active) return;
+        if (Array.isArray(data?.items) && data.items.length > 0) {
+          hasLiveNewsLoadedRef.current = true;
+          setNewsItems(data.items);
+        }
+      })
+      .catch(() => {
+        // Keep default curated items silently
+      })
+      .finally(() => {
+        if (active) setNewsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+    // Run once on initial mount so live articles & images are ready across sessions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadRitualDetail = async (ritual: RitualSummary) => {
+    setSelectedRitualUrl(ritual.url);
+    setRitualDetailLoading(true);
+    setRitualDetailError(null);
+    try {
+      const res = await fetch('/api/rituales/detail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: ritual.url, category: ritual.category }),
+      });
+      const data = (await res.json()) as { ritual?: RitualDetail; error?: string };
+      if (!res.ok || !data?.ritual) {
+        setRitualDetailError(data?.error || 'No se pudo descargar el ritual completo.');
+      } else {
+        setActiveRitualDetail(data.ritual);
+      }
+    } catch {
+      setRitualDetailError('Error de conexión al consultar Liturgia Papal.');
+    } finally {
+      setRitualDetailLoading(false);
+    }
+  };
+
+  const handleRefreshRitualsCatalog = async () => {
+    setRitualsCatalogLoading(true);
+    setRitualsCatalogError(null);
+    try {
+      const res = await fetch('/api/rituales');
+      const data = (await res.json()) as { items?: RitualSummary[]; error?: string };
+      if (res.ok && Array.isArray(data?.items) && data.items.length > 0) {
+        setRitualsCatalog(data.items);
+      } else if (!res.ok) {
+        setRitualsCatalogError(data?.error || 'Mostrando catálogo curado de Liturgia Papal.');
+      }
+    } catch {
+      setRitualsCatalogError('Mostrando catálogo curado de Liturgia Papal.');
+    } finally {
+      setRitualsCatalogLoading(false);
+    }
+  };
+
+  // Sync live ritual catalog & initial ritual detail sequentially when opening Rituales
+  useEffect(() => {
+    if (currentRoute !== 'rituales') return;
+    let active = true;
+    (async () => {
+      await handleRefreshRitualsCatalog();
+      if (!active) return;
+      const initial =
+        ritualsCatalog.find((r) => r.url === selectedRitualUrl) || ritualsCatalog[0];
+      if (initial) {
+        await loadRitualDetail(initial);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentRoute]);
+
   const activeJaculatoria =
     bundle.jaculatorias.find((j) => j.id === selectedJacId) ?? bundle.jaculatorias[0];
 
@@ -491,6 +664,11 @@ export default function App() {
   const handleGenerateAiReflections = async () => {
     setReflectionsLoading(true);
     setReflectionsError(null);
+    const excerpts = [
+      `Primera Lectura (${activeReadings.primeraLectura.citation}): ${activeReadings.primeraLectura.paragraphs.slice(0, 2).join(' ').slice(0, 420)}`,
+      `Salmo (${activeReadings.salmoResponsorial.citation}): ${activeReadings.salmoResponsorial.response || ''}`,
+      `Evangelio (${activeReadings.evangelio.citation}): ${activeReadings.evangelio.paragraphs.slice(0, 2).join(' ').slice(0, 450)}`,
+    ].join('\n');
     try {
       const res = await fetch('/api/reflections', {
         method: 'POST',
@@ -499,7 +677,8 @@ export default function App() {
           date: bundle.day.date,
           celebrationTitle: bundle.day.celebrationTitle,
           season: bundle.day.season,
-          readingCitations: `${activeReadings.primeraLectura.citation}, ${activeReadings.evangelio.citation}`,
+          readingCitations: `${activeReadings.primeraLectura.citation}, ${activeReadings.salmoResponsorial.citation}, ${activeReadings.evangelio.citation}`,
+          readingExcerpts: excerpts,
         }),
       });
       const data = await res.json();
@@ -576,6 +755,7 @@ export default function App() {
       if (!res.ok) {
         setNewsError(data.error || 'No se pudieron actualizar las noticias en vivo.');
       } else if (Array.isArray(data.items) && data.items.length > 0) {
+        hasLiveNewsLoadedRef.current = true;
         setNewsItems(data.items);
       } else {
         setNewsError('No se obtuvieron noticias estructuradas en este intento.');
@@ -674,7 +854,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF9] text-stone-900">
+    <div className="min-h-screen flex flex-col bg-transparent text-[#1C1815]">
       <Header
         currentRoute={currentRoute}
         onNavigate={navigateTo}
@@ -685,7 +865,7 @@ export default function App() {
       {/* Mobile/Tablet section navigation bar below sticky header */}
       <nav
         aria-label="Navegación móvil de secciones"
-        className="lg:hidden bg-white border-b border-stone-200 px-3.5 py-2 flex items-center gap-3.5 overflow-x-auto text-xs font-medium text-stone-600 no-print"
+        className="lg:hidden bg-[#F3EEE3] border-b border-[#DFD5C3] px-3.5 py-2 flex items-center gap-3.5 overflow-x-auto text-xs font-medium text-[#5A5046] no-print"
       >
         {MOBILE_TABS.map((tab) => {
           const isActive = currentRoute === tab.route;
@@ -696,7 +876,7 @@ export default function App() {
               onClick={() => navigateTo(tab.route)}
               aria-current={isActive ? 'page' : undefined}
               className={`py-1.5 whitespace-nowrap shrink-0 cursor-pointer underline-offset-4 ${
-                isActive ? 'text-stone-950 font-semibold underline' : 'hover:text-stone-950'
+                isActive ? 'text-[#9E1C20] font-semibold underline decoration-[#9E1C20]' : 'hover:text-[#9E1C20]'
               }`}
             >
               {tab.label}
@@ -705,18 +885,85 @@ export default function App() {
         })}
       </nav>
 
+      {/* Single Global Top Liturgical Day + Celebration Rank Bar across all sections */}
+      <div
+        role="region"
+        aria-label="Selector global del día litúrgico y grado de celebración"
+        className="bg-[#F3EEE3]/90 border-b border-[#DFD5C3] no-print"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
+            <span className="font-semibold uppercase tracking-widest text-[11px] text-[#9E1C20]">
+              Día litúrgico
+            </span>
+            <span aria-hidden="true" className="text-[#9E1C20]/60">·</span>
+            <span className="font-serif font-semibold text-[#1C1815] text-sm sm:text-base">
+              {bundle.day.celebrationTitle}
+            </span>
+            <span aria-hidden="true" className="text-[#B88C32]">·</span>
+            <span className="text-[#5A5046] text-xs sm:text-sm tabular-nums">
+              {bundle.day.formattedDate} ({bundle.day.season} · Color {bundle.day.color})
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="global-date-input"
+                className="text-xs font-medium text-[#9E1C20] whitespace-nowrap"
+              >
+                Día:
+              </label>
+              <input
+                id="global-date-input"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                className="min-h-[36px] px-2.5 py-1 text-xs sm:text-sm text-[#1C1815] bg-[#FCFBF7] border border-[#D4C7B2] rounded-sm tabular-nums focus:outline-none focus:border-[#9E1C20]"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedDate(formatIsoDate(new Date()))}
+                className="min-h-[36px] px-3 py-1 text-xs font-medium text-[#1C1815] bg-[#FCFBF7] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Hoy
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="global-rank-select"
+                className="text-xs font-medium text-[#9E1C20] whitespace-nowrap"
+              >
+                Grado:
+              </label>
+              <select
+                id="global-rank-select"
+                value={selectedRank}
+                onChange={(e) => setSelectedRank(e.target.value as CelebrationRank)}
+                className="min-h-[36px] px-2.5 py-1 text-xs sm:text-sm text-[#1C1815] bg-[#FCFBF7] border border-[#D4C7B2] rounded-sm focus:outline-none focus:border-[#9E1C20]"
+              >
+                {Object.entries(RANK_LABELS).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <main className="flex-1">
         {currentRoute === 'inicio' && (
           <LiturgicalHero
             day={bundle.day}
             artwork={remoteArtwork ?? localArtwork}
-            selectedDate={selectedDate}
-            selectedRank={selectedRank}
             selectedColor={bundle.day.color}
             activeJaculatoria={activeJaculatoria}
             jaculatoriaCopied={heroJacCopied}
-            onDateChange={setSelectedDate}
-            onRankChange={setSelectedRank}
             onCycleJaculatoria={handleCycleJaculatoria}
             onCopyJaculatoria={handleCopyHeroJaculatoria}
             onConsultLiveLiturgy={handleConsultLiveLiturgy}
@@ -732,10 +979,7 @@ export default function App() {
         {currentRoute === 'liturgia' && (
           <LiturgyHoursWorkbench
             day={bundle.day}
-            selectedDate={selectedDate}
-            onDateChange={setSelectedDate}
             rank={selectedRank}
-            onRankChange={setSelectedRank}
             selectedHour={selectedHour}
             onHourChange={setSelectedHour}
             hourPrep={hourPrep}
@@ -772,7 +1016,6 @@ export default function App() {
           <SantoralSection
             day={bundle.day}
             selectedDate={selectedDate}
-            onDateChange={setSelectedDate}
             saints={activeSaints}
             euchology={euchology}
             loading={saintsLoading}
@@ -798,6 +1041,7 @@ export default function App() {
         {currentRoute === 'reflexiones' && (
           <ReflectionsAndJaculatorias
             day={bundle.day}
+            readingCitations={`${activeReadings.primeraLectura.citation} · ${activeReadings.salmoResponsorial.citation} · ${activeReadings.evangelio.citation}`}
             reflections={reflections}
             traditionFilter={traditionFilter}
             onTraditionChange={setTraditionFilter}
@@ -831,6 +1075,21 @@ export default function App() {
           />
         )}
 
+        {currentRoute === 'rituales' && (
+          <RitualesSection
+            rituals={ritualsCatalog}
+            catalogLoading={ritualsCatalogLoading}
+            catalogError={ritualsCatalogError}
+            selectedRitualUrl={selectedRitualUrl}
+            activeDetail={activeRitualDetail}
+            detailLoading={ritualDetailLoading}
+            detailError={ritualDetailError}
+            onSelectRitual={loadRitualDetail}
+            onRefreshCatalog={handleRefreshRitualsCatalog}
+            onBackHome={() => navigateTo('inicio')}
+          />
+        )}
+
         {currentRoute === 'noticias' && (
           <NewsSection
             news={newsItems}
@@ -844,14 +1103,14 @@ export default function App() {
         )}
       </main>
 
-      <footer className="bg-white border-t border-stone-200 py-10 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-stone-500">
+      <footer className="bg-[#F3EEE3] border-t border-[#DFD5C3] border-b-[3px] border-b-[#9E1C20] py-10 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#5A5046]">
           <div>
-            <p className="font-serif text-base font-semibold text-stone-900">
+            <p className="font-serif text-lg font-bold text-[#9E1C20]">
               Semi al Día
             </p>
             <p className="mt-1">
-              Subsidio diario para la oración litúrgica, lectura orante, servicio del ambón y formación pastoral.
+              Ritual romano, Liturgia de las Horas, Mesa de la Palabra, servicio del ambón y vida eclesial.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
@@ -861,7 +1120,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('inicio');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Inicio
             </a>
@@ -871,7 +1130,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('liturgia');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Liturgia de las Horas
             </a>
@@ -881,7 +1140,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('lecturas');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Lecturas
             </a>
@@ -891,7 +1150,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('santoral');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Santoral
             </a>
@@ -901,7 +1160,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('angelus');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Ángelus
             </a>
@@ -911,9 +1170,19 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('moniciones');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Moniciones
+            </a>
+            <a
+              href="#/rituales"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('rituales');
+              }}
+              className="hover:text-[#9E1C20] underline underline-offset-4"
+            >
+              Rituales
             </a>
             <a
               href="#/noticias"
@@ -921,7 +1190,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('noticias');
               }}
-              className="hover:text-stone-900 underline underline-offset-4"
+              className="hover:text-[#9E1C20] underline underline-offset-4"
             >
               Noticias
             </a>

@@ -27,6 +27,7 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
 
   const featured = entries[0];
   const recent = entries.slice(1);
+  const fallbackBasilica = '/src/assets/images/news_vatican_basilica_1797355525027.jpg';
 
   return (
     <section id="angelus" className="py-10 sm:py-14">
@@ -35,23 +36,23 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 underline underline-offset-4 cursor-pointer py-1"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A5046] hover:text-[#9E1C20] underline underline-offset-4 cursor-pointer py-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Volver al resumen general</span>
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-stone-200">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
               04 · Palabra del Santo Padre · {day.formattedDate}
             </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-stone-950">
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
               {isEasterSeason ? 'Regina Caeli del Papa' : 'Ángelus del Papa'}
             </h1>
-            <p className="mt-2 text-sm text-stone-600 max-w-2xl">
-              Síntesis por puntos concretos de la alocución papal dominical y festiva en la Plaza de San Pedro, acompañada de la oración mariana del mediodía.
+            <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
+              Síntesis por puntos concretos de la alocución papal dominical y festiva en la Plaza de San Pedro para la fecha seleccionada, acompañada de fotografía y oración mariana del mediodía.
             </p>
           </div>
 
@@ -59,11 +60,11 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
             type="button"
             onClick={onRefreshLiveAngelus}
             disabled={angelusLoading}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-stone-800 bg-white hover:bg-stone-50 border border-stone-300 rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-[#1C1815] bg-[#FCFBF7] hover:bg-[#F3EEE3] border border-[#D4C7B2] rounded-sm transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${angelusLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#9E1C20] ${angelusLoading ? 'animate-spin' : ''}`} />
             <span>
-              {angelusLoading ? 'Consultando Vaticano...' : 'Actualizar último Ángelus (IA)'}
+              {angelusLoading ? 'Consultando Santa Sede...' : 'Actualizar palabra del Papa'}
             </span>
           </button>
         </div>
@@ -71,7 +72,7 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
         {angelusError && (
           <div
             role="alert"
-            className="mt-6 p-4 border border-rose-200 bg-rose-50/70 text-rose-900 text-sm rounded-md"
+            className="mt-6 p-4 border border-[#9E1C20]/40 bg-[#F9EDED] text-[#7D1418] text-sm rounded-sm"
           >
             {angelusError}
           </div>
@@ -81,56 +82,70 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
           {/* Main Papal Angelus Synthesis Column */}
           <div className="lg:col-span-8 space-y-8">
             {featured && (
-              <article className="bg-white border border-stone-200 rounded-sm overflow-hidden">
-                <div className="aspect-[16/9] w-full overflow-hidden bg-stone-100 border-b border-stone-200">
+              <article className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm overflow-hidden">
+                <div className="aspect-[16/9] w-full overflow-hidden bg-[#F3EEE3] border-b border-[#DFD5C3]">
                   <SafeImage
-                    src="/src/assets/images/news_vatican_basilica_1797355525027.jpg"
-                    alt="Plaza y Basílica de San Pedro durante la oración del Ángelus"
+                    key={`${featured.id}-${featured.imageUrl || 'default'}`}
+                    src={featured.imageUrl || fallbackBasilica}
+                    fallbackSrc={fallbackBasilica}
+                    alt={
+                      featured.imageAlt ||
+                      `${featured.popeName} durante el ${
+                        featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'
+                      } (${featured.dateLabel})`
+                    }
                     className="w-full h-full object-cover"
-                    fallbackTitle="Ángelus del Papa"
+                    fallbackTitle={featured.title}
                   />
                 </div>
+                {featured.imageAlt && (
+                  <p className="px-6 pt-3 text-xs italic text-[#5A5046]">
+                    {featured.imageAlt}
+                  </p>
+                )}
 
                 <div className="p-6 sm:p-8 space-y-5">
-                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
-                    <span className="font-semibold text-stone-900">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
+                    <span className="font-semibold text-[#9E1C20]">
                       {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{featured.dateLabel}</span>
                     <span aria-hidden="true">·</span>
+                    <span>{featured.popeName}</span>
+                    <span aria-hidden="true">·</span>
                     <span>{featured.liturgicalOccasion}</span>
                   </div>
 
-                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-stone-950 leading-snug">
+                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815] leading-snug">
                     {featured.title}
                   </h2>
 
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
                       Síntesis en puntos concretos
                     </p>
-                    <ul className="mt-3 space-y-2.5 text-sm sm:text-base text-stone-800 leading-relaxed list-disc pl-5">
+                    <ul className="mt-3 space-y-2.5 text-base text-[#1C1815] leading-relaxed list-disc pl-5">
                       {featured.summaryBullets.map((bullet, idx) => (
                         <li key={`${featured.id}-b-${idx}`}>{bullet}</li>
                       ))}
                     </ul>
                   </div>
 
-                  <blockquote className="py-3 border-t border-b border-stone-200 font-serif italic text-xl text-stone-900 leading-relaxed">
+                  <blockquote className="py-3 border-t border-b border-[#DFD5C3] font-serif italic text-lg text-[#1C1815] leading-relaxed">
                     {featured.keyQuote}
                   </blockquote>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
-                    <p className="text-xs text-stone-600">
-                      <span className="font-semibold text-stone-900">Intención / Llamado: </span>
+                    <p className="text-xs text-[#5A5046]">
+                      <span className="font-semibold text-[#9E1C20]">Intención / Llamado: </span>
                       {featured.prayerIntention}
                     </p>
                     <a
                       href={featured.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1815] hover:text-[#9E1C20] underline underline-offset-4 whitespace-nowrap shrink-0"
                     >
                       <span>Leer en {featured.sourceName}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -142,44 +157,44 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
 
             {recent.length > 0 && (
               <div className="space-y-4">
-                <h2 className="font-serif text-2xl font-semibold text-stone-950">
+                <h2 className="font-serif text-2xl font-semibold text-[#1C1815]">
                   Síntesis de entregas recientes
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {recent.map((entry) => (
                     <article
                       key={entry.id}
-                      className="bg-white border border-stone-200 rounded-sm p-6 flex flex-col justify-between"
+                      className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
-                          <span className="font-semibold text-stone-900">{entry.dateLabel}</span>
+                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
+                          <span className="font-semibold text-[#9E1C20]">{entry.dateLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span>{entry.liturgicalOccasion}</span>
                         </div>
 
-                        <h3 className="mt-2 font-serif text-xl font-semibold text-stone-950 leading-snug">
+                        <h3 className="mt-2 font-serif text-xl font-semibold text-[#1C1815] leading-snug">
                           {entry.title}
                         </h3>
 
-                        <ul className="mt-3 space-y-2 text-sm text-stone-700 leading-relaxed list-disc pl-5">
+                        <ul className="mt-3 space-y-2 text-sm text-[#5A5046] leading-relaxed list-disc pl-5">
                           {entry.summaryBullets.map((b, i) => (
                             <li key={`${entry.id}-b-${i}`}>{b}</li>
                           ))}
                         </ul>
 
-                        <p className="mt-4 pt-3 border-t border-stone-100 font-serif italic text-base text-stone-900">
+                        <p className="mt-4 pt-3 border-t border-[#DFD5C3]/70 font-serif italic text-base text-[#1C1815]">
                           {entry.keyQuote}
                         </p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-3">
-                        <span className="text-xs text-stone-500">{entry.sourceName}</span>
+                      <div className="mt-4 pt-3 border-t border-[#DFD5C3]/70 flex items-center justify-between gap-3">
+                        <span className="text-xs text-[#5A5046]">{entry.sourceName}</span>
                         <a
                           href={entry.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-stone-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#1C1815] hover:text-[#9E1C20] underline underline-offset-4 whitespace-nowrap shrink-0"
                         >
                           <span>Fuente</span>
                           <ExternalLink className="w-3 h-3" />
@@ -194,13 +209,13 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
 
           {/* Right Sidebar: Traditional Midday Angelus / Regina Caeli Prayer + Vatican Links */}
           <aside className="lg:col-span-4 space-y-6">
-            <div className="bg-white border border-stone-200 rounded-sm p-6">
-              <div className="space-y-3 pb-4 border-b border-stone-200">
+            <div className="bg-[#FCFBF7] border border-[#DFD5C3] border-t-2 border-t-[#9E1C20] rounded-sm p-6">
+              <div className="space-y-3 pb-4 border-b border-[#DFD5C3]">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
                     Oración del Mediodía
                   </p>
-                  <h2 className="mt-1 font-serif text-2xl font-semibold text-stone-950">
+                  <h2 className="mt-1 font-serif text-2xl font-semibold text-[#1C1815]">
                     {prayerMode === 'angelus' ? 'El Ángelus' : 'Regina Caeli'}
                   </h2>
                 </div>
@@ -208,7 +223,7 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
                 <div
                   role="tablist"
                   aria-label="Seleccionar oración mariana del mediodía"
-                  className="inline-flex items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-md"
+                  className="inline-flex items-center gap-1 p-1 bg-[#EFE9DC] border border-[#DFD5C3] rounded-sm"
                 >
                   <button
                     type="button"
@@ -217,8 +232,8 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
                     onClick={() => setPrayerMode('angelus')}
                     className={`px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap shrink-0 ${
                       prayerMode === 'angelus'
-                        ? 'bg-white text-stone-950 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-950'
+                        ? 'bg-[#FCFBF7] text-[#9E1C20] border border-[#D4C7B2] font-semibold'
+                        : 'text-[#5A5046] hover:text-[#1C1815]'
                     }`}
                   >
                     Ángelus
@@ -230,8 +245,8 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
                     onClick={() => setPrayerMode('regina')}
                     className={`px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap shrink-0 ${
                       prayerMode === 'regina'
-                        ? 'bg-white text-stone-950 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-950'
+                        ? 'bg-[#FCFBF7] text-[#9E1C20] border border-[#D4C7B2] font-semibold'
+                        : 'text-[#5A5046] hover:text-[#1C1815]'
                     }`}
                   >
                     Regina Caeli
@@ -240,64 +255,64 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
               </div>
 
               {prayerMode === 'angelus' ? (
-                <div className="mt-4 space-y-3 text-sm text-stone-800 leading-relaxed">
+                <div className="mt-4 space-y-3 text-base font-serif text-[#1C1815] leading-relaxed">
                   <p>
-                    <strong>V/.</strong> El ángel del Señor anunció a María.
+                    <strong className="text-[#9E1C20]">V/.</strong> El ángel del Señor anunció a María.
                     <br />
-                    <strong>R/.</strong> Y concibió por obra del Espíritu Santo.
+                    <strong className="text-[#9E1C20]">R/.</strong> Y concibió por obra del Espíritu Santo.
                     <br />
-                    <span className="italic text-stone-500">(Dios te salve, María...)</span>
+                    <span className="italic text-sm text-[#5A5046]">(Dios te salve, María...)</span>
                   </p>
                   <p>
-                    <strong>V/.</strong> He aquí la esclava del Señor.
+                    <strong className="text-[#9E1C20]">V/.</strong> He aquí la esclava del Señor.
                     <br />
-                    <strong>R/.</strong> Hágase en mí según tu palabra.
+                    <strong className="text-[#9E1C20]">R/.</strong> Hágase en mí según tu palabra.
                     <br />
-                    <span className="italic text-stone-500">(Dios te salve, María...)</span>
+                    <span className="italic text-sm text-[#5A5046]">(Dios te salve, María...)</span>
                   </p>
                   <p>
-                    <strong>V/.</strong> Y el Verbo se hizo carne.
+                    <strong className="text-[#9E1C20]">V/.</strong> Y el Verbo se hizo carne.
                     <br />
-                    <strong>R/.</strong> Y habitó entre nosotros.
+                    <strong className="text-[#9E1C20]">R/.</strong> Y habitó entre nosotros.
                     <br />
-                    <span className="italic text-stone-500">(Dios te salve, María...)</span>
+                    <span className="italic text-sm text-[#5A5046]">(Dios te salve, María...)</span>
                   </p>
                   <p>
-                    <strong>V/.</strong> Ruega por nosotros, santa Madre de Dios.
+                    <strong className="text-[#9E1C20]">V/.</strong> Ruega por nosotros, santa Madre de Dios.
                     <br />
-                    <strong>R/.</strong> Para que seamos dignos de alcanzar las promesas de nuestro Señor Jesucristo.
+                    <strong className="text-[#9E1C20]">R/.</strong> Para que seamos dignos de alcanzar las promesas de nuestro Señor Jesucristo.
                   </p>
-                  <div className="pt-3 border-t border-stone-200">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-500 mb-1">
+                  <div className="pt-3 border-t border-[#DFD5C3]">
+                    <p className="text-xs font-sans font-semibold uppercase tracking-widest text-[#9E1C20] mb-1">
                       Oremos
                     </p>
-                    <p className="font-serif text-base text-stone-900 leading-relaxed">
+                    <p className="text-base text-[#1C1815] leading-relaxed">
                       Derrama, Señor, tu gracia sobre nuestros corazones, para que cuantos hemos conocido por el anuncio del ángel la encarnación de tu Hijo Jesucristo, por su pasión y su cruz seamos llevados a la gloria de la resurrección. Por el mismo Jesucristo nuestro Señor. Amén.
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="mt-4 space-y-3 text-sm text-stone-800 leading-relaxed">
+                <div className="mt-4 space-y-3 text-base font-serif text-[#1C1815] leading-relaxed">
                   <p>
-                    <strong>V/.</strong> Reina del cielo, alégrate, aleluya.
+                    <strong className="text-[#9E1C20]">V/.</strong> Reina del cielo, alégrate, aleluya.
                     <br />
-                    <strong>R/.</strong> Porque el Señor, a quien mereciste llevar, aleluya.
+                    <strong className="text-[#9E1C20]">R/.</strong> Porque el Señor, a quien mereciste llevar, aleluya.
                   </p>
                   <p>
-                    <strong>V/.</strong> Resucitó, según su palabra, aleluya.
+                    <strong className="text-[#9E1C20]">V/.</strong> Resucitó, según su palabra, aleluya.
                     <br />
-                    <strong>R/.</strong> Ruega al Señor por nosotros, aleluya.
+                    <strong className="text-[#9E1C20]">R/.</strong> Ruega al Señor por nosotros, aleluya.
                   </p>
                   <p>
-                    <strong>V/.</strong> Gózate y alégrate, Virgen María, aleluya.
+                    <strong className="text-[#9E1C20]">V/.</strong> Gózate y alégrate, Virgen María, aleluya.
                     <br />
-                    <strong>R/.</strong> Porque verdaderamente ha resucitado el Señor, aleluya.
+                    <strong className="text-[#9E1C20]">R/.</strong> Porque verdaderamente ha resucitado el Señor, aleluya.
                   </p>
-                  <div className="pt-3 border-t border-stone-200">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-500 mb-1">
+                  <div className="pt-3 border-t border-[#DFD5C3]">
+                    <p className="text-xs font-sans font-semibold uppercase tracking-widest text-[#9E1C20] mb-1">
                       Oremos
                     </p>
-                    <p className="font-serif text-base text-stone-900 leading-relaxed">
+                    <p className="text-base text-[#1C1815] leading-relaxed">
                       Oh Dios, que por la resurrección de tu Hijo, nuestro Señor Jesucristo, te dignaste dar la alegría al mundo, concédenos que, por su Madre, la Virgen María, alcancemos los gozos de la vida eterna. Por el mismo Jesucristo nuestro Señor. Amén.
                     </p>
                   </div>
@@ -305,34 +320,34 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
               )}
             </div>
 
-            <div className="bg-white border border-stone-200 rounded-sm p-6">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+            <div className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
                 Fuentes oficiales del Santo Padre
               </h3>
-              <ul className="mt-4 space-y-3 divide-y divide-stone-100">
+              <ul className="mt-4 space-y-3 divide-y divide-[#DFD5C3]/70">
                 <li className="pt-1">
                   <a
-                    href="https://www.vatican.va/content/vatican/es.html"
+                    href="https://www.vatican.va/content/leo-xiv/es/angelus.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 text-sm font-medium text-stone-900 hover:underline underline-offset-4"
+                    className="flex items-center justify-between gap-2 text-sm font-medium text-[#1C1815] hover:text-[#9E1C20] underline underline-offset-4"
                   >
-                    <span>Santa Sede — Palabra del Papa</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-stone-400" />
+                    <span>Santa Sede — Ángelus del Papa</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-[#7C7062]" />
                   </a>
-                  <p className="text-xs text-stone-500 mt-0.5">Archivo oficial de Ángelus y audiencias</p>
+                  <p className="text-xs text-[#5A5046] mt-0.5">Archivo oficial de Ángelus y audiencias</p>
                 </li>
                 <li className="pt-3">
                   <a
-                    href="https://www.vaticannews.va/es/papa/angelus.html"
+                    href="https://www.vaticannews.va/es/papa.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 text-sm font-medium text-stone-900 hover:underline underline-offset-4"
+                    className="flex items-center justify-between gap-2 text-sm font-medium text-[#1C1815] hover:text-[#9E1C20] underline underline-offset-4"
                   >
-                    <span>Vatican News — Ángelus</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-stone-400" />
+                    <span>Vatican News — El Papa</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-[#7C7062]" />
                   </a>
-                  <p className="text-xs text-stone-500 mt-0.5">Crónica, video y texto íntegro en español</p>
+                  <p className="text-xs text-[#5A5046] mt-0.5">Crónica, fotografías y texto íntegro en español</p>
                 </li>
               </ul>
             </div>

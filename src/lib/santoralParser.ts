@@ -288,6 +288,46 @@ export interface ParsedVaticanSaint extends SaintEntry {
   detailUrl?: string;
 }
 
+function extractVaticanSaintImage(block: string, fallbackCaption: string): {
+  imageUrl?: string;
+  imageCaption?: string;
+} {
+  const imgMatch = /<img\b[^>]*>/i.exec(block);
+  if (!imgMatch) return {};
+  const tag = imgMatch[0];
+  const origMatch = /data-original="([^"]+)"/i.exec(tag);
+  const srcMatch = /src="([^"]+)"/i.exec(tag);
+  let rawPath = origMatch?.[1] || srcMatch?.[1] || '';
+  if (!rawPath || rawPath.startsWith('data:')) return {};
+
+  if (rawPath.startsWith('/')) {
+    rawPath = `https://www.vaticannews.va${rawPath}`;
+  }
+  // Upgrade thumbnail rendition to crisp 1280px Vatican rendition
+  rawPath = rawPath.replace(
+    /\/_jcr_content\/renditions\/cq5dam\.thumbnail\.cropped\.\d+\.\d+\.(jpe?g|png|webp)$/i,
+    '/_jcr_content/renditions/cq5dam.web.1280.1280.$1'
+  );
+
+  let imageUrl: string | undefined;
+  try {
+    const parsed = new URL(rawPath);
+    if (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'www.vaticannews.va' || parsed.hostname === 'upload.wikimedia.org')
+    ) {
+      imageUrl = parsed.toString();
+    }
+  } catch {
+    return {};
+  }
+
+  if (!imageUrl) return {};
+  const altMatch = /alt="([^"]+)"/i.exec(tag);
+  const imageCaption = altMatch ? cleanInlineText(altMatch[1]) : fallbackCaption;
+  return { imageUrl, imageCaption };
+}
+
 export function parseVaticanNewsSantoralList(
   html: string,
   isoDate: string,
@@ -319,6 +359,7 @@ export function parseVaticanNewsSantoralList(
 
     const readMoreMatch = /<a[^>]*class="[^"]*saintReadMore[^"]*"[^>]*href="([^"]+)"/i.exec(block);
     const detailUrl = isSafeVaticanSantosUrl(readMoreMatch?.[1]);
+    const { imageUrl, imageCaption } = extractVaticanSaintImage(block, name);
 
     const rankLabel = `Martirologio Romano · ${dateLabel}`;
 
@@ -334,6 +375,7 @@ export function parseVaticanNewsSantoralList(
       isMexicanOrCEM: /guadalupe|juan diego|felipe de jesús|méxico/i.test(`${name} ${biography}`),
       sourceName: 'Vatican News · Santo del Día',
       sourceUrl: detailUrl ?? pageUrl,
+      ...(imageUrl ? { imageUrl, imageCaption } : {}),
       detailUrl,
     });
   }
@@ -360,14 +402,14 @@ export function parseVaticanNewsSaintDetail(html: string): {
     .replace(/<figure[\s\S]*?<\/figure>/gi, '');
 
   const rawParagraphs = [...detailChunk.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-    .map((m) => cleanInlineText(m[1]))
+    .map((m) => cleanInlineText(m[1]).replace(/([¿¡])\s+/g, '$1'))
     .filter((p) => p.length > 35 && !/©\s*Musei Vaticani|cookie|suscr[ií]bete/i.test(p));
 
   let spiritualQuote: string | undefined;
   for (const p of rawParagraphs) {
     const qMatch = /[«“]([^»”]{24,200})[»”]/.exec(p);
     if (qMatch) {
-      spiritualQuote = `«${qMatch[1].trim()}»`;
+      spiritualQuote = `«${qMatch[1].replace(/([¿¡])\s+/g, '$1').trim()}»`;
       break;
     }
   }
