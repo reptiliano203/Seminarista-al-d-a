@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Check, Copy, ExternalLink, Printer, RefreshCw } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import type { RitualCategory, RitualDetail, RitualSummary } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
+import {
+  buildRitualDownloadHtml,
+  sanitizeFilenameSlug,
+  triggerFileDownload,
+} from '../lib/downloadHelper';
 
 interface RitualesSectionProps {
   rituals: RitualSummary[];
@@ -39,6 +44,17 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<RitualCategory>('Todos');
   const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+
+  const handleDownloadRitual = () => {
+    if (!activeDetail) return;
+    const html = buildRitualDownloadHtml(activeDetail);
+    const filename = `${sanitizeFilenameSlug(activeDetail.title)}.html`;
+    if (triggerFileDownload(filename, html)) {
+      setDownloaded(true);
+      setTimeout(() => setDownloaded(false), 1800);
+    }
+  };
 
   const visibleList =
     categoryFilter === 'Todos'
@@ -245,11 +261,20 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => window.print()}
+                      onClick={handleDownloadRitual}
                       className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <Printer className="w-3.5 h-3.5 text-[#9E1C20]" />
-                      <span>Imprimir</span>
+                      {downloaded ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
+                          <span>Descargado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
+                          <span>Descargar</span>
+                        </>
+                      )}
                     </button>
                     <a
                       href={activeDetail.url}

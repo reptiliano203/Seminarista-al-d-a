@@ -3,9 +3,9 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Plus,
-  Printer,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -17,6 +17,11 @@ import type {
   LiturgicalDayInfo,
 } from '../types/liturgy';
 import { OFFICIAL_LITURGY_SOURCES } from '../lib/liturgyEngine';
+import {
+  buildLiturgyHourDownloadHtml,
+  sanitizeFilenameSlug,
+  triggerFileDownload,
+} from '../lib/downloadHelper';
 
 interface LiturgyHoursWorkbenchProps {
   day: LiturgicalDayInfo;
@@ -70,6 +75,22 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
   onBackHome,
 }) => {
   const [newPrex, setNewPrex] = useState('');
+  const [downloaded, setDownloaded] = useState(false);
+
+  const handleDownloadHour = () => {
+    const html = buildLiturgyHourDownloadHtml(
+      day,
+      RANK_LABELS[rank],
+      hourPrep,
+      customPreces,
+      customNotes
+    );
+    const filename = `${sanitizeFilenameSlug(`${hourPrep.hourLabel}-${day.date}`)}.html`;
+    if (triggerFileDownload(filename, html)) {
+      setDownloaded(true);
+      setTimeout(() => setDownloaded(false), 1800);
+    }
+  };
 
   const handleAddPrex = (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,11 +181,20 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handleDownloadHour}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] border border-[#D4C7B2] hover:bg-[#EAE1D0] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Printer className="w-3.5 h-3.5 text-[#9E1C20]" />
-                  <span>Imprimir</span>
+                  {downloaded ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
+                      <span>Descargado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
+                      <span>Descargar</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
