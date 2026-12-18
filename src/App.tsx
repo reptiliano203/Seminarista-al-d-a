@@ -8,6 +8,7 @@ import {
   formatPreparationAsText,
   selectSacredArtworkForDay,
 } from './lib/liturgyEngine';
+import { mergeSantoralLists } from './lib/santoralParser';
 import type {
   AngelusEntry,
   AppRoute,
@@ -16,12 +17,14 @@ import type {
   DailyReadings,
   EuchologySet,
   LiveReadingsResponse,
+  LiveSantoralResponse,
   MonicionesSet,
   NewsCategory,
   NewsItem,
   PatristicReflection,
   ReadingsSourceId,
   SacredArtwork,
+  SaintEntry,
   SavedPreparation,
   TraditionFilter,
 } from './types/liturgy';
@@ -99,6 +102,13 @@ export default function App() {
   const [readingsSyncLoading, setReadingsSyncLoading] = useState(false);
   const [readingsSyncError, setReadingsSyncError] = useState<string | null>(null);
   const [readingsReloadNonce, setReadingsReloadNonce] = useState(0);
+
+  // Live daily Santoral state
+  const [liveSaints, setLiveSaints] = useState<SaintEntry[] | null>(null);
+  const [saintsLoading, setSaintsLoading] = useState(false);
+  const [saintsError, setSaintsError] = useState<string | null>(null);
+  const [saintsSourceUrl, setSaintsSourceUrl] = useState<string | undefined>(undefined);
+  const [saintsReloadNonce, setSaintsReloadNonce] = useState(0);
 
   const baseEuchology = useMemo(
     () => buildEuchologyForDay(bundle.day, selectedRank),
@@ -345,6 +355,55 @@ export default function App() {
 
   const activeReadings =
     readingsVariant === 'feria' ? (liveReadings ?? bundle.readingsFeria) : bundle.readingsPropio;
+
+  // Synchronize daily Santoral automatically whenever selected date changes
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLiveSaints(null);
+    setSaintsLoading(true);
+    setSaintsError(null);
+    const mm = bundle.day.date.slice(5, 7);
+    const dd = bundle.day.date.slice(8, 10);
+    setSaintsSourceUrl(`https://www.vaticannews.va/es/santos/${mm}/${dd}.html`);
+
+    fetch('/api/santoral', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({ date: bundle.day.date }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as Partial<LiveSantoralResponse> & { error?: string };
+        if (!res.ok || !Array.isArray(data?.saints) || data.saints.length === 0) {
+          throw new Error(data?.error || 'No se pudo sincronizar el santoral en línea.');
+        }
+        return data as LiveSantoralResponse;
+      })
+      .then((data) => {
+        if (!active) return;
+        setLiveSaints(mergeSantoralLists(bundle.saints, data.saints));
+        setSaintsSourceUrl(data.sourceUrl);
+      })
+      .catch((err) => {
+        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
+        setSaintsError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo consultar el santoral en línea; se muestra la base local.'
+        );
+      })
+      .finally(() => {
+        if (active) setSaintsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [bundle.day.date, bundle.saints, saintsReloadNonce]);
+
+  const activeSaints = liveSaints ?? bundle.saints;
 
   const activeJaculatoria =
     bundle.jaculatorias.find((j) => j.id === selectedJacId) ?? bundle.jaculatorias[0];
@@ -714,8 +773,13 @@ export default function App() {
             day={bundle.day}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
-            saints={bundle.saints}
+            saints={activeSaints}
             euchology={euchology}
+            loading={saintsLoading}
+            syncError={saintsError}
+            sourceUrl={saintsSourceUrl}
+            isLiveSynced={Boolean(liveSaints)}
+            onRefreshSantoral={() => setSaintsReloadNonce((n) => n + 1)}
             onBackHome={() => navigateTo('inicio')}
           />
         )}

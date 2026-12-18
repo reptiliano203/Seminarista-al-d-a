@@ -603,12 +603,142 @@ export function extractJaculatoriasFromEuchology(
 export function buildDailySantoral(day: LiturgicalDayInfo): SaintEntry[] {
   const mmdd = day.date.slice(5);
 
-  if (mmdd === '12-12') {
-    return [
+  const curatedByMmdd: Record<string, SaintEntry[]> = {
+    '02-05': [
+      {
+        name: 'San Felipe de Jesús',
+        title: 'Protomártir de México, religioso franciscano',
+        rankLabel: 'Fiesta (CEM) · 5 de febrero',
+        century: '1572 – 1597 (Nagasaki)',
+        patronage: 'Ciudad de México, jóvenes mexicanos y misioneros',
+        biography:
+          'Nacido en la Ciudad de México, ingresó entre los franciscanos descalzos. Camino de regreso desde Filipinas naufragó en Japón y sufrió martirio en Nagasaki junto a san Pablo Miki, proclamando el nombre de Jesús hasta expirar.',
+        spiritualQuote: '«¡Jesús, Jesús, Jesús!»',
+        isMexicanOrCEM: true,
+      },
+    ],
+    '03-19': [
+      {
+        name: 'San José, Esposo de la Virgen María',
+        title: 'Patrono de la Iglesia Universal y de los Seminarios',
+        rankLabel: 'Solemnidad · 19 de marzo',
+        century: 'Siglo I · Nazaret',
+        patronage: 'Iglesia Universal, seminaristas, padres de familia y trabajadores',
+        biography:
+          'Hombre justo elegido por Dios para custodiar el misterio de la Encarnación y proteger a Jesús y a María. Su obediencia silenciosa y fidelidad cotidiana son escuela permanente de paternidad espiritual para el futuro presbítero.',
+        spiritualQuote: '«Hizo lo que el ángel del Señor le había ordenado.» (Mt 1, 24)',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '05-21': [
+      {
+        name: 'San Cristóbal Magallanes y compañeros mártires',
+        title: 'Presbíteros y laicos mártires mexicanos',
+        rankLabel: 'Memoria Obligatoria (CEM) · 21 de mayo',
+        century: '1915 – 1928 (México)',
+        patronage: 'Presbiterios, seminarios de México y fidelidad pastoral',
+        biography:
+          'Veinticinco mártires de la persecución religiosa en México, entre ellos presbíteros diocesanos formados en el seminario y fieles laicos de la Acción Católica, que perdonaron a sus ejecutores confesando el reinado de Cristo.',
+        spiritualQuote: '«Muero inocente y perdono de corazón a los que me quitan la vida.»',
+        isMexicanOrCEM: true,
+      },
+    ],
+    '06-29': [
+      {
+        name: 'Santos Pedro y Pablo',
+        title: 'Apóstoles, columnas de la Iglesia de Roma',
+        rankLabel: 'Solemnidad · 29 de junio',
+        century: 'Siglo I · Roma',
+        patronage: 'Sucesor de Pedro, misión evangelizadora y comunión eclesial',
+        biography:
+          'Simón Pedro, pescador de Galilea llamado a confirmar a sus hermanos en la fe, y Pablo de Tarso, apóstol de las gentes, sellaron con su martirio en Roma la predicación del Evangelio a judíos y gentiles.',
+        spiritualQuote: '«Tú eres el Mesías, el Hijo de Dios vivo.» (Mt 16, 16)',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '08-04': [
+      {
+        name: 'San Juan María Vianney',
+        title: 'Presbítero, Cura de Ars y patrono de los párrocos',
+        rankLabel: 'Memoria Obligatoria · 4 de agosto',
+        century: '1786 – 1859',
+        patronage: 'Párrocos, confesores y seminaristas diocesanos',
+        biography:
+          'Superó grandes dificultades académicas gracias a su perseverancia y oración. Desde la pequeña parroquia de Ars renovó la vida cristiana de toda Francia mediante la Eucaristía, la catequesis y jornadas enteras en el confesionario.',
+        spiritualQuote: '«El sacerdocio es el amor del Corazón de Jesús.»',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '08-30': [
+      {
+        name: 'Santa Rosa de Lima',
+        title: 'Virgen, patrona de América Latina y las Filipinas',
+        rankLabel: 'Fiesta (América Latina) · 30 de agosto',
+        century: '1586 – 1617',
+        patronage: 'América Latina, enfermos y vida contemplativa en medio del mundo',
+        biography:
+          'Isabel Flores de Oliva consagró su vida a Dios como terciaria dominica en Lima, uniendo profunda vida mística con la atención a enfermos y marginados en su propio hogar.',
+        spiritualQuote: '«Cuando servimos a los pobres y enfermos, servimos a Jesús.»',
+        isMexicanOrCEM: true,
+      },
+    ],
+    '10-04': [
+      {
+        name: 'San Francisco de Asís',
+        title: 'Diácono y fundador de la Orden de Frailes Menores',
+        rankLabel: 'Memoria Obligatoria · 4 de octubre',
+        century: '1182 – 1226',
+        patronage: 'Pobres, ecología cristiana y renovación eclesial',
+        biography:
+          'Hijo de un mercader de Asís, renunció a toda riqueza para vivir el Evangelio sin glosa junto al Cristo pobre y crucificado. Recibió el encargo de reparar la Iglesia con humildad, fraternidad y alabanza por toda la creación.',
+        spiritualQuote: '«Señor, hazme un instrumento de tu paz.»',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '11-23': [
+      {
+        name: 'Beato Miguel Agustín Pro',
+        title: 'Presbítero jesuita y mártir mexicano',
+        rankLabel: 'Memoria Libre (CEM) · 23 de noviembre',
+        century: '1891 – 1927 (Ciudad de México)',
+        patronage: 'Jóvenes apostólicos, sacerdotes perseguidos y familias obreras',
+        biography:
+          'Oriundo de Guadalupe, Zacatecas, ejerció clandestinamente el ministerio sacerdotal durante la persecución religiosa en la capital mexicana, llevando los sacramentos y el auxilio material a cientos de familias hasta su fusilamiento.',
+        spiritualQuote: '«¡Viva Cristo Rey!»',
+        isMexicanOrCEM: true,
+      },
+    ],
+    '12-08': [
+      {
+        name: 'Inmaculada Concepción de la Santísima Virgen María',
+        title: 'Preservada de todo pecado original desde el primer instante',
+        rankLabel: 'Solemnidad · 8 de diciembre',
+        century: 'Dogma proclamado en 1854',
+        patronage: 'Pureza vocacional, seminarios y vida nueva en Cristo',
+        biography:
+          'En previsión de los méritos de Cristo Redentor, la Virgen María fue colmada de gracia desde su concepción. La Iglesia contempla en ella la primicia de la humanidad redimida y dócil al Espíritu Santo.',
+        spiritualQuote: '«Alégrate, llena de gracia, el Señor está contigo.» (Lc 1, 28)',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '12-09': [
+      {
+        name: 'San Juan Diego Cuauhtlatoatzin',
+        title: 'Laico, mensajero de Santa María de Guadalupe',
+        rankLabel: 'Memoria Obligatoria (CEM) · 9 de diciembre',
+        century: '1474 – 1548',
+        patronage: 'Laicos comprometidos, pueblos indígenas y catequistas',
+        biography:
+          'Indígena chichimeca de Cuautitlán, bautizado con el nombre de Juan Diego. Se distinguió por su piedad eucarística, su humildad y su obediencia confiada al recibir de la Virgen de Guadalupe la misión de llevar las rosas de Castilla ante fray Juan de Zumárraga.',
+        spiritualQuote: '«Yo soy un hombrecito, un cordel, una escalerilla de tablas, una hoja.»',
+        isMexicanOrCEM: true,
+      },
+    ],
+    '12-12': [
       {
         name: 'Nuestra Señora de Guadalupe',
         title: 'Patrona de México y Emperatriz de América',
-        rankLabel: 'Solemnidad (CEM)',
+        rankLabel: 'Solemnidad (CEM) · 12 de diciembre',
         century: 'Año 1531 · Tepeyac',
         patronage: 'Patrona de México, de América Latina y de las vocaciones en nuestra tierra',
         biography:
@@ -617,31 +747,38 @@ export function buildDailySantoral(day: LiturgicalDayInfo): SaintEntry[] {
           '«¿No estoy yo aquí, que soy tu madre? ¿No estás bajo mi sombra y resguardo?»',
         isMexicanOrCEM: true,
       },
-    ];
-  }
-
-  if (mmdd === '12-09') {
-    return [
+    ],
+    '12-13': [
       {
-        name: 'San Juan Diego Cuauhtlatoatzin',
-        title: 'Laico, mensajero de Santa María de Guadalupe',
-        rankLabel: 'Memoria Obligatoria (CEM)',
-        century: '1474 – 1548',
-        patronage: 'Laicos comprometidos, pueblos indígenas y catequistas',
+        name: 'Santa Lucía de Siracusa',
+        title: 'Virgen y mártir',
+        rankLabel: 'Memoria Obligatoria · 13 de diciembre',
+        century: 'c. 283 – 304',
+        patronage: 'Quienes padecen de la vista y fidelidad en la fe',
         biography:
-          'Indígena chichimeca de Cuautitlán, bautizado con el nombre de Juan Diego. Se distinguió por su piedad eucarística, su humildad y su obediencia confiada al recibir de la Virgen de Guadalupe la misión de llevar las rosas de Castilla ante fray Juan de Zumárraga.',
-        spiritualQuote: '«Yo soy un hombrecito, un cordel, una escalerilla de tablas, una hoja.»',
-        isMexicanOrCEM: true,
+          'Joven cristiana de Siracusa que consagró su virginidad a Cristo y repartió su dote entre los pobres. Sufrió el martirio bajo Diocleciano dando testimonio de la luz de Cristo.',
+        spiritualQuote: '«Los que viven castamente son templo del Espíritu Santo.»',
+        isMexicanOrCEM: false,
       },
-    ];
-  }
-
-  if (mmdd === '12-15') {
-    return [
+    ],
+    '12-14': [
+      {
+        name: 'San Juan de la Cruz',
+        title: 'Presbítero carmelita y Doctor de la Iglesia',
+        rankLabel: 'Memoria Obligatoria · 14 de diciembre',
+        century: '1542 – 1591',
+        patronage: 'Teólogos, poetas y vida contemplativa',
+        biography:
+          'Junto a santa Teresa de Jesús impulsó la reforma del Carmelo. Sus escritos místicos enseñan que el alma encuentra a Dios en la purificación interior y la caridad silenciosa.',
+        spiritualQuote: '«A la tarde te examinarán en el amor; aprende a amar como Dios quiere ser amado.»',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '12-15': [
       {
         name: 'Santa María Crucificada de Rosa',
         title: 'Virgen y fundadora de las Siervas de la Caridad',
-        rankLabel: 'Memoria libre · 15 de diciembre',
+        rankLabel: 'Conmemoración · 15 de diciembre',
         century: '1813 – 1855 (Brescia)',
         patronage: 'Enfermos, hospitales y obras de misericordia corporal',
         biography:
@@ -660,31 +797,72 @@ export function buildDailySantoral(day: LiturgicalDayInfo): SaintEntry[] {
         spiritualQuote: '«La caridad pastoral no conoce fronteras cuando nace del sagrario.»',
         isMexicanOrCEM: false,
       },
-    ];
+    ],
+    '12-16': [
+      {
+        name: 'Santa Adelaida',
+        title: 'Emperatriz y monja benedictina',
+        rankLabel: 'Martirologio Romano · 16 de diciembre',
+        century: '931 – 999',
+        patronage: 'Gobernantes cristianos, viudas y constructores de paz',
+        biography:
+          'Hija de Rodolfo, rey de Borgoña, contrajo matrimonio con Otón el Grande, emperador del Sacro Romano Imperio. Gobernó con prudencia durante la minoría de edad de Otón III, sirvió atentamente a los más pobres, promovió iglesias y monasterios, y pasó sus últimos días retirada en oración en Seltz.',
+        spiritualQuote: '',
+        isMexicanOrCEM: false,
+      },
+      {
+        name: 'San David',
+        title: 'Rey de Israel y profeta',
+        rankLabel: 'Martirologio Romano · 16 de diciembre',
+        century: 'Siglo X a. C.',
+        patronage: 'Salmistas, cantores litúrgicos y pastores del pueblo de Dios',
+        biography:
+          'Elegido por Dios cuando aún pastoreaba las ovejas de su padre Jesé, gobernó Israel y recibió la promesa de un reino eterno cumplido en Jesucristo. Su corazón orante y penitente inspiró el libro de los Salmos que reza diariamente la Iglesia.',
+        spiritualQuote: '',
+        isMexicanOrCEM: false,
+      },
+    ],
+    '12-17': [
+      {
+        name: 'San Juan de Matha',
+        title: 'Presbítero y fundador de la Orden de la Santísima Trinidad',
+        rankLabel: 'Martirologio Romano · 17 de diciembre',
+        century: '1154 – 1213',
+        patronage: 'Obras de redención, privados de libertad y caridad fraterna',
+        biography:
+          'Nacido en Provenza y profesor de teología en París, fue ordenado sacerdote a los cuarenta años y fundó con cuatro ermitaños la Orden de la Santísima Trinidad para rescatar cautivos cristianos en el norte de África mediante la entrega pacífica y la hospitalidad.',
+        spiritualQuote: '',
+        isMexicanOrCEM: false,
+      },
+      {
+        name: 'Santos Ananías, Azarías y Misael',
+        title: 'Jóvenes fieles de Babilonia',
+        rankLabel: 'Martirologio Romano · 17 de diciembre',
+        century: 'Siglo VI a. C.',
+        patronage: 'Jóvenes fieles ante la prueba y oración de alabanza (Dn 3)',
+        biography:
+          'Deportados a Babilonia junto con el profeta Daniel, rehusaron adorar la estatua de oro del rey Nabucodonosor. Arrojados al horno ardiente, caminaron ilesos entre las llamas entonando el cántico de alabanza de toda la creación al Señor.',
+        spiritualQuote: '«Bendito seas, Señor, Dios de nuestros padres.» (Dn 3, 52)',
+        isMexicanOrCEM: false,
+      },
+    ],
+  };
+
+  if (curatedByMmdd[mmdd]) {
+    return curatedByMmdd[mmdd];
   }
 
   return [
     {
-      name: 'San Juan de la Cruz (Memoria cercana / Espiritualidad sacerdotal)',
-      title: 'Presbítero y Doctor de la Iglesia',
-      rankLabel: 'Santoral del día y testimonio pastoral',
-      century: 'Siglo XVI',
-      patronage: 'Seminaristas en estudio teológico, poetas y vida contemplativa',
+      name: `Santos y beatos del ${day.formattedDate}`,
+      title: 'Martirologio Romano',
+      rankLabel: `Santoral del día · ${day.formattedDate}`,
+      century: 'Tradición de la Iglesia',
+      patronage: 'Vida espiritual y testimonio del Evangelio',
       biography:
-        'Testigo de la primacía de Dios y maestro del discernimiento interior. Su doctrina enseña al futuro presbítero a unir la solidez intelectual con la oración silenciosa y la caridad activa.',
-      spiritualQuote: '«A la tarde te examinarán en el amor; aprende a amar como Dios quiere ser amado.»',
+        `Memoria diaria de los santos y beatos conmemorados por la Iglesia el ${day.formattedDate}. Puedes pulsar «Actualizar» o revisar la conexión para consultar la reseña completa del Martirologio Romano en Vatican News.`,
+      spiritualQuote: '',
       isMexicanOrCEM: false,
-    },
-    {
-      name: 'Santos Mártires de la Iglesia en México',
-      title: 'Memoria constante en los seminarios de la CEM',
-      rankLabel: 'Tradición CEM',
-      century: 'Siglos XVI – XX',
-      patronage: 'Presbiterios y seminarios de México',
-      biography:
-        'Desde San Felipe de Jesús hasta San Cristóbal Magallanes y el Beato Miguel Agustín Pro, los mártires mexicanos recuerdan al seminarista que el ministerio es entrega hasta el extremo por Cristo Rey.',
-      spiritualQuote: '«¡Viva Cristo Rey y Santa María de Guadalupe!»',
-      isMexicanOrCEM: true,
     },
   ];
 }

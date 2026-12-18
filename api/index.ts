@@ -7,6 +7,10 @@ import {
   parseGuadalajaraReadings,
   parseVaticanNewsReadings,
 } from '../src/lib/readingsParser';
+import {
+  parseVaticanNewsSaintDetail,
+  parseVaticanNewsSantoralList,
+} from '../src/lib/santoralParser';
 import type { ReadingsSourceId } from '../src/types/liturgy';
 
 function getAiClient(): GoogleGenAI | null {
@@ -1209,6 +1213,109 @@ export function createApiApp(): Express {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Error al consultar acervos de museos.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Real live daily Santoral synchronization from Vatican News Roman Martyrology
+  router.post('/santoral', async (req, res) => {
+    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+    if (!dateMatch) {
+      res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
+      return;
+    }
+
+    const mmNum = Number(dateMatch[2]);
+    const ddNum = Number(dateMatch[3]);
+    if (mmNum < 1 || mmNum > 12 || ddNum < 1 || ddNum > 31) {
+      res.status(400).json({ error: 'Fecha fuera de rango para consultar el santoral.' });
+      return;
+    }
+
+    const mm = dateMatch[2];
+    const dd = dateMatch[3];
+    const listUrl = `https://www.vaticannews.va/es/santos/${mm}/${dd}.html`;
+
+    try {
+      const listResp = await fetch(listUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        signal: AbortSignal.timeout(7500),
+      });
+
+      if (!listResp.ok) {
+        res.status(502).json({
+          error: 'No se pudo consultar el santoral del día en Vatican News en este momento.',
+        });
+        return;
+      }
+
+      const listHtml = await listResp.text();
+      const parsedSaints = parseVaticanNewsSantoralList(listHtml, rawDate, listUrl);
+
+      if (parsedSaints.length === 0) {
+        res.status(404).json({
+          error: 'No se encontraron entradas del santoral para la fecha seleccionada.',
+        });
+        return;
+      }
+
+      // Enrich top 3 saints that link to a full Vatican News biography page
+      const detailTargets = parsedSaints
+        .map((saint, idx) => ({ saint, idx }))
+        .filter((item) => Boolean(item.saint.detailUrl))
+        .slice(0, 3);
+
+      await Promise.all(
+        detailTargets.map(async ({ saint, idx }) => {
+          try {
+            const detailUrl = saint.detailUrl!;
+            const parsedUrl = new URL(detailUrl);
+            if (
+              parsedUrl.protocol !== 'https:' ||
+              parsedUrl.hostname !== 'www.vaticannews.va' ||
+              !parsedUrl.pathname.startsWith('/es/santos/')
+            ) {
+              return;
+            }
+            const detailResp = await fetch(detailUrl, {
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
+                Accept: 'text/html,application/xhtml+xml',
+              },
+              signal: AbortSignal.timeout(4500),
+            });
+            if (!detailResp.ok) return;
+            const detailHtml = await detailResp.text();
+            const detail = parseVaticanNewsSaintDetail(detailHtml);
+            if (detail.biographyParagraphs.length > 0) {
+              parsedSaints[idx] = {
+                ...parsedSaints[idx],
+                biographyParagraphs: detail.biographyParagraphs,
+                biography: detail.biographyParagraphs.join(' '),
+                ...(detail.spiritualQuote ? { spiritualQuote: detail.spiritualQuote } : {}),
+              };
+            }
+          } catch {
+            // Keep concise Vatican News summary seamlessly if detail fetch times out
+          }
+        })
+      );
+
+      const saints = parsedSaints.map(({ detailUrl: _omit, ...rest }) => rest);
+
+      res.json({
+        date: rawDate,
+        saints,
+        sourceName: 'Vatican News · Santo del Día',
+        sourceUrl: listUrl,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Error al consultar el santoral del día.';
       res.status(502).json({ error: message });
     }
   });

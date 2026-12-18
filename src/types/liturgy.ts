@@ -203,8 +203,18 @@ export interface SaintEntry {
   century: string;
   patronage: string;
   biography: string;
+  biographyParagraphs?: string[];
   spiritualQuote: string;
   isMexicanOrCEM: boolean;
+  sourceName?: string;
+  sourceUrl?: string;
+}
+
+export interface LiveSantoralResponse {
+  date: string;
+  saints: SaintEntry[];
+  sourceName: string;
+  sourceUrl: string;
 }
 
 export interface MonicionesSet {
