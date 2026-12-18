@@ -55,3 +55,31 @@ test('parseLiturgiaPapalRitualArticle extracts rubric headings, paragraphs, and 
   assert.equal(detail.sections[1].rubricHeading, 'Rito de acogida');
   assert.match(detail.sections[1].paragraphs[0], /puerta de la iglesia/i);
 });
+
+test('parseLiturgiaPapalRitualArticle strips trailing jsd-showcase related cards', () => {
+  const html = `
+    <html>
+      <head><title>La Confirmación - Liturgia Papal</title></head>
+      <body>
+        <div class="com-content-article__body">
+          <p>La Confirmación es el sacramento que imprime carácter.</p>
+          <div id="jsd-showcase-744" class="jsd-showcase">
+            <h2 class="jsd-section-heading__title">Sacramentos</h2>
+            <article class="jsd-library-card">
+              <h3 class="jsd-library-card__title">La antigua consagración de la patena y el cáliz</h3>
+            </article>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+  const detail = parseLiturgiaPapalRitualArticle(
+    html,
+    'https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentos/876-la-confirmaci%C3%B3n.html',
+    'Sacramentos'
+  );
+  assert.ok(detail);
+  assert.equal(detail.title, 'La Confirmación');
+  assert.equal(detail.sections.length, 1);
+  assert.equal(detail.sections[0].rubricHeading, undefined);
+});

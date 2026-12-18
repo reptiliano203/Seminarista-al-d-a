@@ -29,7 +29,11 @@ import {
   parseLiturgiaPapalCategoryList,
   parseLiturgiaPapalRitualArticle,
 } from '../src/lib/ritualesParser';
-import { LITURGIA_PAPAL_RITUALS_SEED } from '../src/lib/ritualesSeed';
+import {
+  findSeedRitualDetail,
+  LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL,
+  LITURGIA_PAPAL_RITUALS_SEED,
+} from '../src/lib/ritualesSeed';
 import { cleanInlineText, decodeHtmlEntities } from '../src/lib/readingsParser';
 import type { NewsCategory, NewsItem, ReadingsSourceId, RitualCategory, RitualDetail, RitualSummary } from '../src/types/liturgy';
 
@@ -395,7 +399,7 @@ async function fetchWikimediaSacredCandidates(query: string): Promise<RawMuseumA
 async function fetchSdcasonCandidates(query: string): Promise<RawMuseumArtwork[]> {
   try {
     const res = await fetch('https://sdcason.com/rss/', {
-      headers: { 'User-Agent': 'SemiAlDia/1.0' },
+      headers: { 'User-Agent': 'VerbumDaily/1.0' },
       signal: AbortSignal.timeout(4500),
     });
     if (!res.ok) return [];
@@ -436,7 +440,7 @@ async function fetchCatholicLibraryCandidates(seed: number): Promise<RawMuseumAr
     const rootRes = await fetch(
       'https://catholiclibrary.org/art/nano_photos_provider2/nano_photos_provider2.php?albumID=0',
       {
-        headers: { 'User-Agent': 'SemiAlDia/1.0' },
+        headers: { 'User-Agent': 'VerbumDaily/1.0' },
         signal: AbortSignal.timeout(4500),
       }
     );
@@ -460,7 +464,7 @@ async function fetchCatholicLibraryCandidates(seed: number): Promise<RawMuseumAr
               album.id!
             )}`,
             {
-              headers: { 'User-Agent': 'SemiAlDia/1.0' },
+              headers: { 'User-Agent': 'VerbumDaily/1.0' },
               signal: AbortSignal.timeout(4500),
             }
           );
@@ -526,7 +530,7 @@ async function fetchSaintWikimediaPortrait(
     )}&gsrlimit=8&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=800&format=json`;
 
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'SemiAlDia/1.0 (https://vaticannews.va)' },
+      headers: { 'User-Agent': 'VerbumDaily/1.0 (https://vaticannews.va)' },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
@@ -569,13 +573,15 @@ async function fetchSaintWikimediaPortrait(
 
 async function fetchSafePageHtml(
   url: string,
-  timeoutMs = 6000
+  timeoutMs = 5500
 ): Promise<{ ok: boolean; finalUrl: string; html: string }> {
   try {
     const resp = await fetch(url, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
-        Accept: 'text/html,application/xhtml+xml,application/xml',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
       },
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -691,10 +697,12 @@ export function createApiApp(): Express {
       try {
         const resp = await fetch(url, {
           headers: {
-            'User-Agent': 'Mozilla/5.0 (compatible; SeminaristaAlDia/1.0)',
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
             Accept: 'text/html,application/xhtml+xml',
+            'Accept-Language': 'es-ES,es;q=0.9',
           },
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(5500),
         });
         if (!resp.ok) return { ok: false, finalUrl: url, html: '' };
         return { ok: true, finalUrl: resp.url || url, html: await resp.text() };
@@ -1085,12 +1093,12 @@ export function createApiApp(): Express {
     try {
       const [vaticanRss, ewtnHome, desdeLaFeRss, cemRss, aristeguiRss, jornadaRss] =
         await Promise.all([
-          fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 6000),
-          fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 6500),
-          fetchSafePageHtml('https://desdelafe.mx/feed/', 6000),
-          fetchSafePageHtml('https://www.cem.org.mx/feed/', 6000),
-          fetchSafePageHtml('https://aristeguinoticias.com/feed/', 6000),
-          fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 5000),
+          fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 4500),
+          fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 4500),
+          fetchSafePageHtml('https://desdelafe.mx/feed/', 4500),
+          fetchSafePageHtml('https://www.cem.org.mx/feed/', 4500),
+          fetchSafePageHtml('https://aristeguinoticias.com/feed/', 4500),
+          fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 4000),
         ]);
 
       const seenTitles = new Set<string>();
@@ -1135,7 +1143,7 @@ export function createApiApp(): Express {
         const ewtnPages = await Promise.all(
           ewtnLinks.map(async (url) => ({
             url,
-            page: await fetchSafePageHtml(url, 4500),
+            page: await fetchSafePageHtml(url, 3200),
           }))
         );
         for (const { url, page } of ewtnPages) {
@@ -1308,8 +1316,8 @@ export function createApiApp(): Express {
       ];
 
       const [indexPages, papaRss] = await Promise.all([
-        Promise.all(indexUrls.map((u) => fetchSafePageHtml(u, 6000))),
-        fetchSafePageHtml('https://www.vaticannews.va/es/papa.rss.xml', 5000),
+        Promise.all(indexUrls.map((u) => fetchSafePageHtml(u, 4200))),
+        fetchSafePageHtml('https://www.vaticannews.va/es/papa.rss.xml', 4000),
       ]);
 
       const rssPopeImages = papaRss.ok
@@ -1324,7 +1332,7 @@ export function createApiApp(): Express {
       if (allIndexLinks.length === 0 || allIndexLinks.every((l) => l.dateCompact > rawDate.replace(/-/g, ''))) {
         const prevIndex = await fetchSafePageHtml(
           `https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy - 1}.index.html`,
-          5000
+          3500
         );
         if (prevIndex.ok) {
           allIndexLinks.push(...parseVaticanAngelusIndex(prevIndex.html));
@@ -1340,14 +1348,14 @@ export function createApiApp(): Express {
       if (targetLinks.length > 0) {
         const docResults = await Promise.all(
           targetLinks.map(async (link, idx) => {
-            const docPage = await fetchSafePageHtml(link.url, 6000);
+            const docPage = await fetchSafePageHtml(link.url, 4000);
             if (!docPage.ok) return null;
             const parsed = parseVaticanAngelusDocument(docPage.html, link.url, link.isReginaCaeli);
             if (!parsed) return null;
 
             let imageUrl: string | undefined;
             if (parsed.multimediaUrl) {
-              const eventPage = await fetchSafePageHtml(parsed.multimediaUrl, 5000);
+              const eventPage = await fetchSafePageHtml(parsed.multimediaUrl, 3000);
               if (eventPage.ok) {
                 imageUrl = extractVaticanEventPhoto(eventPage.html);
               }
@@ -1701,10 +1709,12 @@ export function createApiApp(): Express {
     try {
       const listResp = await fetch(listUrl, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'text/html,application/xhtml+xml',
+          'Accept-Language': 'es-ES,es;q=0.9',
         },
-        signal: AbortSignal.timeout(7500),
+        signal: AbortSignal.timeout(5000),
       });
 
       if (!listResp.ok) {
@@ -1744,10 +1754,12 @@ export function createApiApp(): Express {
             }
             const detailResp = await fetch(detailUrl, {
               headers: {
-                'User-Agent': 'Mozilla/5.0 (compatible; SemiAlDia/1.0)',
+                'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 Accept: 'text/html,application/xhtml+xml',
+                'Accept-Language': 'es-ES,es;q=0.9',
               },
-              signal: AbortSignal.timeout(4500),
+              signal: AbortSignal.timeout(3200),
             });
             if (!detailResp.ok) return;
             const detailHtml = await detailResp.text();
@@ -1838,20 +1850,13 @@ export function createApiApp(): Express {
         return;
       }
 
-      // Fetch in two gentle waves so liturgiapapal.org doesn't drop simultaneous sockets
-      const firstWave = await Promise.all(
-        RITUAL_CATEGORY_SOURCES.slice(0, 3).map(async (src) => ({
+      // Single parallel batch capped under Vercel 10s execution budget
+      const pages = await Promise.all(
+        RITUAL_CATEGORY_SOURCES.map(async (src) => ({
           category: src.category,
-          page: await fetchSafePageHtml(src.url, 11000),
+          page: await fetchSafePageHtml(src.url, 5500),
         }))
       );
-      const secondWave = await Promise.all(
-        RITUAL_CATEGORY_SOURCES.slice(3).map(async (src) => ({
-          category: src.category,
-          page: await fetchSafePageHtml(src.url, 11000),
-        }))
-      );
-      const pages = [...firstWave, ...secondWave];
 
       const seenUrls = new Set<string>();
       const items: RitualSummary[] = [];
@@ -1868,7 +1873,7 @@ export function createApiApp(): Express {
         }
       }
 
-      // Guarantee every category stays populated even if a single upstream wave times out
+      // Guarantee every category stays populated even if upstream times out from serverless region
       for (const src of RITUAL_CATEGORY_SOURCES) {
         if ((countsByCategory.get(src.category) ?? 0) === 0) {
           for (const seedItem of LITURGIA_PAPAL_RITUALS_SEED) {
@@ -1896,7 +1901,7 @@ export function createApiApp(): Express {
     }
   });
 
-  // Fetch & structure an individual ritual page from liturgiapapal.org
+  // Fetch & structure an individual ritual page from liturgiapapal.org with resilient curated fallback
   router.post('/rituales/detail', async (req, res) => {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
     const safeUrl = isSafeLiturgiaPapalUrl(rawUrl);
@@ -1915,6 +1920,27 @@ export function createApiApp(): Express {
         ? rawCategory
         : 'Sacramentos';
 
+    const safeTitle =
+      typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : undefined;
+    const safeSummary =
+      typeof req.body?.summary === 'string' ? req.body.summary.trim().slice(0, 500) : undefined;
+
+    const resolveFallback = () => {
+      const hasFullCuratedSeed = Boolean(
+        LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL[safeUrl] ||
+          findSeedRitualDetail(safeUrl)
+      );
+      const fallbackDetail = findSeedRitualDetail(safeUrl, {
+        title: safeTitle || 'Ritual de Liturgia Papal',
+        category,
+        summary: safeSummary,
+      });
+      return {
+        fallbackDetail,
+        isSummaryOnly: !hasFullCuratedSeed,
+      };
+    };
+
     try {
       const cached = ritualDetailCache.get(safeUrl);
       if (cached && cached.expiresAt > Date.now()) {
@@ -1922,28 +1948,41 @@ export function createApiApp(): Express {
         return;
       }
 
-      const page = await fetchSafePageHtml(safeUrl, 12000);
-      if (!page.ok) {
-        res.status(502).json({ error: 'No se pudo descargar el texto de este ritual.' });
+      const page = await fetchSafePageHtml(safeUrl, 6500);
+      if (page.ok) {
+        const detail = parseLiturgiaPapalRitualArticle(page.html, safeUrl, category);
+        if (detail) {
+          ritualDetailCache.set(safeUrl, {
+            expiresAt: Date.now() + 30 * 60 * 1000,
+            detail,
+          });
+          res.json({ ritual: detail });
+          return;
+        }
+      }
+
+      const { fallbackDetail, isSummaryOnly } = resolveFallback();
+      if (fallbackDetail) {
+        res.json({
+          ritual: fallbackDetail,
+          fallback: true,
+          isSummaryOnly,
+        });
         return;
       }
 
-      const detail = parseLiturgiaPapalRitualArticle(page.html, safeUrl, category);
-      if (!detail) {
-        res.status(404).json({ error: 'No se encontró contenido estructurado en este ritual.' });
+      res.status(502).json({ error: 'No se pudo descargar el texto de este ritual.' });
+    } catch {
+      const { fallbackDetail, isSummaryOnly } = resolveFallback();
+      if (fallbackDetail) {
+        res.json({
+          ritual: fallbackDetail,
+          fallback: true,
+          isSummaryOnly,
+        });
         return;
       }
-
-      ritualDetailCache.set(safeUrl, {
-        expiresAt: Date.now() + 30 * 60 * 1000,
-        detail,
-      });
-
-      res.json({ ritual: detail });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al leer el ritual desde liturgiapapal.org.';
-      res.status(502).json({ error: message });
+      res.status(502).json({ error: 'Error al leer el ritual desde liturgiapapal.org.' });
     }
   });
 

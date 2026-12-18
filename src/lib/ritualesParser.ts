@@ -92,9 +92,10 @@ export function parseLiturgiaPapalRitualArticle(
     /<h[12][^>]*itemprop="headline"[^>]*>([\s\S]*?)<\/h[12]>/i.exec(html) ||
     /<title>([\s\S]*?)<\/title>/i.exec(html);
 
-  const title = titleMatch
+  const rawTitle = titleMatch
     ? cleanInlineText(decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, ' ')))
     : 'Ritual eclesial';
+  const title = rawTitle.replace(/\s*[-|·]\s*Liturgia Papal.*$/i, '').trim() || 'Ritual eclesial';
 
   const bodyStart = html.lastIndexOf('com-content-article__body');
   if (bodyStart < 0) {
@@ -102,9 +103,10 @@ export function parseLiturgiaPapalRitualArticle(
   }
 
   const afterStart = html.slice(bodyStart);
-  const bodyEndMatch = /<\/div>\s*(?:<ul class="pager"|<dl class="article-info"|<div class="tags|<\/article>|<section|<footer)/i.exec(
-    afterStart
-  );
+  const bodyEndMatch =
+    /<div[^>]+class="[^"]*(?:jsd-showcase|jsd-section-heading|relateditems|mod-articles|com-content-article__navigation)[^"]*"|<article[^>]+class="[^"]*jsd-library-card|<\/div>\s*(?:<ul class="pager"|<dl class="article-info"|<div class="tags|<\/article>|<section|<footer)/i.exec(
+      afterStart
+    );
   const bodySlice = bodyEndMatch ? afterStart.slice(0, bodyEndMatch.index) : afterStart.slice(0, 80000);
 
   // Extract first content photo if present
@@ -116,11 +118,14 @@ export function parseLiturgiaPapalRitualArticle(
     ...bodySlice.matchAll(/<(p|h2|h3|h4|li)[^>]*>([\s\S]*?)<\/\1>/gi),
   ];
 
+  const IGNORED_SITE_HEADINGS =
+    /^(?:sacramentos|sacramentales|liturgia episcopal|libros litúrgicos|ritos durante el año|manual de liturgia|recursos litúrgicos|también te puede interesar|artículos relacionados)$/i;
+
   const sections: RitualSectionBlock[] = [];
   let currentBlock: RitualSectionBlock = { paragraphs: [] };
 
-  const pushCurrentIfNotEmpty = () => {
-    if (currentBlock.rubricHeading || currentBlock.paragraphs.length > 0) {
+  const pushCurrentIfValid = () => {
+    if (currentBlock.paragraphs.length > 0) {
       sections.push(currentBlock);
     }
   };
@@ -143,22 +148,24 @@ export function parseLiturgiaPapalRitualArticle(
         !/[.!?]$/.test(cleanText));
 
     if (isRedOrHeadingSpan) {
-      pushCurrentIfNotEmpty();
+      const normalizedHeading = cleanText.replace(/:$/, '').trim();
+      if (IGNORED_SITE_HEADINGS.test(normalizedHeading)) continue;
+      pushCurrentIfValid();
       currentBlock = {
-        rubricHeading: cleanText.replace(/:$/, ''),
+        rubricHeading: normalizedHeading,
         paragraphs: [],
       };
     } else {
       currentBlock.paragraphs.push(cleanText);
     }
   }
-  pushCurrentIfNotEmpty();
+  pushCurrentIfValid();
 
   // Fallback if regex on tags produced very few lines
   if (sections.length === 0) {
     const paras = htmlToParagraphs(bodySlice).filter((p) => p.length > 12);
     if (paras.length === 0) return null;
-    sections.push({ paragraphs: paras.slice(0, 40) });
+    sections.push({ paragraphs: paras.slice(0, 45) });
   }
 
   return {
@@ -168,6 +175,6 @@ export function parseLiturgiaPapalRitualArticle(
     url: sourceUrl,
     sourceName: 'Liturgia Papal (liturgiapapal.org)',
     ...(imageUrl ? { imageUrl } : {}),
-    sections: sections.slice(0, 30),
+    sections: sections.slice(0, 45),
   };
 }

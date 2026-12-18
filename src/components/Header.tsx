@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AppRoute } from '../types/liturgy';
+import { VerbumLogo } from './VerbumLogo';
 
 interface HeaderProps {
   currentRoute: AppRoute;
@@ -28,17 +29,18 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-[#FCFBF7]/95 backdrop-blur-sm border-t-[3px] border-t-[#9E1C20] border-b border-[#DFD5C3] no-print">
       <div className="h-[2px] w-full bg-gradient-to-r from-[#9E1C20]/20 via-[#B88C32] to-[#9E1C20]/20" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between gap-4 xl:gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 xl:gap-5">
         <a
           href="#/"
+          aria-label="Verbum Daily — Inicio"
           onClick={(e) => {
             e.preventDefault();
             onNavigate('inicio');
           }}
           aria-current={currentRoute === 'inicio' ? 'page' : undefined}
-          className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#1C1815] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E1C20]"
+          className="inline-flex items-center whitespace-nowrap shrink-0 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E1C20]"
         >
-          Semi al Día
+          <VerbumLogo sizeClassName="w-10 h-10" />
         </a>
 
         <nav

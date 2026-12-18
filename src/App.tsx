@@ -12,6 +12,7 @@ import {
 import { mergeSantoralLists } from './lib/santoralParser';
 import {
   DEFAULT_RITUAL_DETAIL,
+  findSeedRitualDetail,
   LITURGIA_PAPAL_RITUALS_SEED,
 } from './lib/ritualesSeed';
 import type {
@@ -46,6 +47,17 @@ import { MonicionesSection } from './components/MonicionesSection';
 import { RitualesSection } from './components/RitualesSection';
 import { NewsSection } from './components/NewsSection';
 import { SavedPreparationsDrawer } from './components/SavedPreparationsDrawer';
+import { VerbumLogo } from './components/VerbumLogo';
+
+async function readJsonSafe<T>(res: Response): Promise<T | null> {
+  try {
+    const raw = await res.text();
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 const STORAGE_KEY_PREPS = 'seminarista_al_dia_preparations_v1';
 const STORAGE_KEY_JAC = 'seminarista_al_dia_jaculatoria_v1';
@@ -204,6 +216,7 @@ export default function App() {
   const [ritualsCatalogLoading, setRitualsCatalogLoading] = useState(false);
   const [ritualsCatalogError, setRitualsCatalogError] = useState<string | null>(null);
   const [selectedRitualUrl, setSelectedRitualUrl] = useState<string>(DEFAULT_RITUAL_DETAIL.url);
+  const selectedRitualUrlRef = useRef<string>(DEFAULT_RITUAL_DETAIL.url);
   const [activeRitualDetail, setActiveRitualDetail] = useState<RitualDetail | null>(DEFAULT_RITUAL_DETAIL);
   const [ritualDetailLoading, setRitualDetailLoading] = useState(false);
   const [ritualDetailError, setRitualDetailError] = useState<string | null>(null);
@@ -347,7 +360,7 @@ export default function App() {
       }),
     })
       .then(async (res) => {
-        const data = (await res.json()) as LiveReadingsResponse & { error?: string };
+        const data = await readJsonSafe<LiveReadingsResponse & { error?: string }>(res);
         if (!res.ok || !data?.readings) {
           throw new Error(data?.error || 'No se pudieron sincronizar las lecturas de la fuente.');
         }
@@ -404,7 +417,7 @@ export default function App() {
       body: JSON.stringify({ date: bundle.day.date }),
     })
       .then(async (res) => {
-        const data = (await res.json()) as Partial<LiveSantoralResponse> & { error?: string };
+        const data = await readJsonSafe<Partial<LiveSantoralResponse> & { error?: string }>(res);
         if (!res.ok || !Array.isArray(data?.saints) || data.saints.length === 0) {
           throw new Error(data?.error || 'No se pudo sincronizar el santoral en línea.');
         }
@@ -519,37 +532,73 @@ export default function App() {
   }, []);
 
   const loadRitualDetail = async (ritual: RitualSummary) => {
+    selectedRitualUrlRef.current = ritual.url;
     setSelectedRitualUrl(ritual.url);
-    setRitualDetailLoading(true);
     setRitualDetailError(null);
+
+    const immediateFallback = findSeedRitualDetail(ritual.url, {
+      title: ritual.title,
+      category: ritual.category,
+      summary: ritual.summary,
+    });
+    if (immediateFallback) {
+      setActiveRitualDetail(immediateFallback);
+    }
+
+    setRitualDetailLoading(true);
     try {
       const res = await fetch('/api/rituales/detail', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: ritual.url, category: ritual.category }),
+        signal: AbortSignal.timeout(9000),
+        body: JSON.stringify({
+          url: ritual.url,
+          category: ritual.category,
+          title: ritual.title,
+          summary: ritual.summary,
+        }),
       });
-      const data = (await res.json()) as { ritual?: RitualDetail; error?: string };
-      if (!res.ok || !data?.ritual) {
-        setRitualDetailError(data?.error || 'No se pudo descargar el ritual completo.');
-      } else {
+      const data = await readJsonSafe<{
+        ritual?: RitualDetail;
+        fallback?: boolean;
+        isSummaryOnly?: boolean;
+        error?: string;
+      }>(res);
+      if (selectedRitualUrlRef.current !== ritual.url) return;
+
+      if (res.ok && data?.ritual) {
         setActiveRitualDetail(data.ritual);
+        if (data.isSummaryOnly) {
+          setRitualDetailError(
+            'El servidor remoto tardó en responder; se muestra el resumen litúrgico.'
+          );
+        }
+      } else if (!immediateFallback) {
+        setRitualDetailError(data?.error || 'No se pudo descargar el ritual completo.');
       }
     } catch {
-      setRitualDetailError('Error de conexión al consultar Liturgia Papal.');
+      if (selectedRitualUrlRef.current !== ritual.url) return;
+      if (!immediateFallback) {
+        setRitualDetailError('Error de conexión al consultar Liturgia Papal.');
+      }
     } finally {
-      setRitualDetailLoading(false);
+      if (selectedRitualUrlRef.current === ritual.url) {
+        setRitualDetailLoading(false);
+      }
     }
   };
 
-  const handleRefreshRitualsCatalog = async () => {
+  const handleRefreshRitualsCatalog = async (): Promise<RitualSummary[]> => {
     setRitualsCatalogLoading(true);
     setRitualsCatalogError(null);
     try {
-      const res = await fetch('/api/rituales');
-      const data = (await res.json()) as { items?: RitualSummary[]; error?: string };
+      const res = await fetch('/api/rituales', { signal: AbortSignal.timeout(9000) });
+      const data = await readJsonSafe<{ items?: RitualSummary[]; error?: string }>(res);
       if (res.ok && Array.isArray(data?.items) && data.items.length > 0) {
         setRitualsCatalog(data.items);
-      } else if (!res.ok) {
+        return data.items;
+      }
+      if (!res.ok) {
         setRitualsCatalogError(data?.error || 'Mostrando catálogo curado de Liturgia Papal.');
       }
     } catch {
@@ -557,17 +606,19 @@ export default function App() {
     } finally {
       setRitualsCatalogLoading(false);
     }
+    return ritualsCatalog;
   };
 
-  // Sync live ritual catalog & initial ritual detail sequentially when opening Rituales
+  // Sync live ritual catalog & initial ritual detail cleanly when opening Rituales
   useEffect(() => {
     if (currentRoute !== 'rituales') return;
     let active = true;
+    const urlAtOpen = selectedRitualUrlRef.current;
     (async () => {
-      await handleRefreshRitualsCatalog();
-      if (!active) return;
+      const latestCatalog = await handleRefreshRitualsCatalog();
+      if (!active || selectedRitualUrlRef.current !== urlAtOpen) return;
       const initial =
-        ritualsCatalog.find((r) => r.url === selectedRitualUrl) || ritualsCatalog[0];
+        latestCatalog.find((r) => r.url === selectedRitualUrlRef.current) || latestCatalog[0];
       if (initial) {
         await loadRitualDetail(initial);
       }
@@ -647,12 +698,16 @@ export default function App() {
           season: bundle.day.season,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{
+        summary?: string;
+        sources?: Array<{ url: string; title?: string }>;
+        error?: string;
+      }>(res);
       if (!res.ok) {
-        setLiveLiturgyError(data.error || 'No se pudo consultar la liturgia en vivo.');
+        setLiveLiturgyError(data?.error || 'No se pudo consultar la liturgia en vivo.');
       } else {
-        setLiveLiturgySummary(data.summary || '');
-        setLiveLiturgySources(Array.isArray(data.sources) ? data.sources : []);
+        setLiveLiturgySummary(data?.summary || '');
+        setLiveLiturgySources(Array.isArray(data?.sources) ? data.sources : []);
       }
     } catch {
       setLiveLiturgyError('Error de conexión al consultar las fuentes en vivo.');
@@ -681,10 +736,10 @@ export default function App() {
           readingExcerpts: excerpts,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ reflections?: PatristicReflection[]; error?: string }>(res);
       if (!res.ok) {
-        setReflectionsError(data.error || 'No se pudieron ampliar las reflexiones con IA.');
-      } else if (Array.isArray(data.reflections) && data.reflections.length > 0) {
+        setReflectionsError(data?.error || 'No se pudieron ampliar las reflexiones con IA.');
+      } else if (Array.isArray(data?.reflections) && data.reflections.length > 0) {
         setReflections(data.reflections);
       }
     } catch {
@@ -717,9 +772,9 @@ export default function App() {
           customContext,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setMonicionesError(data.error || 'No se pudo redactar con IA.');
+      const data = await readJsonSafe<MonicionesSet & { error?: string }>(res);
+      if (!res.ok || !data) {
+        setMonicionesError(data?.error || 'No se pudo redactar con IA.');
       } else {
         setMoniciones(data);
       }
@@ -751,10 +806,10 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: bundle.day.date }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ items?: NewsItem[]; error?: string }>(res);
       if (!res.ok) {
-        setNewsError(data.error || 'No se pudieron actualizar las noticias en vivo.');
-      } else if (Array.isArray(data.items) && data.items.length > 0) {
+        setNewsError(data?.error || 'No se pudieron actualizar las noticias en vivo.');
+      } else if (Array.isArray(data?.items) && data.items.length > 0) {
         hasLiveNewsLoadedRef.current = true;
         setNewsItems(data.items);
       } else {
@@ -776,10 +831,10 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: bundle.day.date, season: bundle.day.season }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ entries?: AngelusEntry[]; error?: string }>(res);
       if (!res.ok) {
-        setAngelusError(data.error || 'No se pudo consultar el Ángelus en vivo.');
-      } else if (Array.isArray(data.entries) && data.entries.length > 0) {
+        setAngelusError(data?.error || 'No se pudo consultar el Ángelus en vivo.');
+      } else if (Array.isArray(data?.entries) && data.entries.length > 0) {
         setAngelusEntries(data.entries);
       } else {
         setAngelusError('No se obtuvieron entradas del Ángelus en este intento.');
@@ -1106,10 +1161,8 @@ export default function App() {
       <footer className="bg-[#F3EEE3] border-t border-[#DFD5C3] border-b-[3px] border-b-[#9E1C20] py-10 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#5A5046]">
           <div>
-            <p className="font-serif text-lg font-bold text-[#9E1C20]">
-              Semi al Día
-            </p>
-            <p className="mt-1">
+            <VerbumLogo sizeClassName="w-11 h-11" />
+            <p className="mt-2">
               Ritual romano, Liturgia de las Horas, Mesa de la Palabra, servicio del ambón y vida eclesial.
             </p>
           </div>
