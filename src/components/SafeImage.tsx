@@ -7,6 +7,8 @@ interface SafeImageProps {
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  loading?: 'lazy' | 'eager';
+  onDimensions?: (dims: { width: number; height: number }) => void;
 }
 
 export const SafeImage: React.FC<SafeImageProps> = ({
@@ -15,6 +17,8 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   alt,
   className = '',
   fallbackTitle = 'Archivo Litúrgico y Eclesial',
+  loading = 'lazy',
+  onDimensions,
 }) => {
   const [activeSrc, setActiveSrc] = useState(src);
   const [failed, setFailed] = useState(false);
@@ -30,6 +34,15 @@ export const SafeImage: React.FC<SafeImageProps> = ({
     } else {
       setFailed(true);
     }
+  };
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.naturalWidth === 0) {
+      handleError();
+      return;
+    }
+    onDimensions?.({ width: img.naturalWidth, height: img.naturalHeight });
   };
 
   if (failed || !activeSrc) {
@@ -49,7 +62,10 @@ export const SafeImage: React.FC<SafeImageProps> = ({
     <img
       src={activeSrc}
       alt={alt}
+      loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
+      onLoad={handleLoad}
       onError={handleError}
       className={className}
     />

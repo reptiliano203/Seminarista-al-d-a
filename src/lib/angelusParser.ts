@@ -1,5 +1,5 @@
-import type { AngelusEntry } from '../types/liturgy';
-import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser';
+import type { AngelusEntry } from '../types/liturgy.ts';
+import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser.ts';
 
 export interface AngelusIndexLink {
   dateCompact: string; // YYYYMMDD

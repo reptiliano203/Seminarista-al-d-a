@@ -804,7 +804,7 @@ export default function App() {
       const res = await fetch('/api/news', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: bundle.day.date }),
+        body: JSON.stringify({ date: bundle.day.date, force: true }),
       });
       const data = await readJsonSafe<{ items?: NewsItem[]; error?: string }>(res);
       if (!res.ok) {

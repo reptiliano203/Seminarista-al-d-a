@@ -1,13 +1,13 @@
 import type { CelebrationRank, LiturgicalDayInfo, SacredArtwork } from '../types/liturgy';
 
 const ART_PATHS = {
-  annunciation: '/src/assets/images/sacred_baroque_artwork_1797357890976.jpg',
-  guadalupe: '/src/assets/images/artwork_guadalupe_tepeyac_1797360193655.jpg',
-  nativity: '/src/assets/images/artwork_nativity_baroque_1797360195271.jpg',
-  passion: '/src/assets/images/artwork_passion_agony_1797360197074.jpg',
-  resurrection: '/src/assets/images/artwork_easter_resurrection_1797360195590.jpg',
-  joseph: '/src/assets/images/artwork_saint_joseph_1797360198184.jpg',
-  manuscript: '/src/assets/images/saint_manuscript_art_1797355527177.jpg',
+  annunciation: '/images/sacred_baroque_artwork_1797357890976.jpg',
+  guadalupe: '/images/artwork_guadalupe_tepeyac_1797360193655.jpg',
+  nativity: '/images/artwork_nativity_baroque_1797360195271.jpg',
+  passion: '/images/artwork_passion_agony_1797360197074.jpg',
+  resurrection: '/images/artwork_easter_resurrection_1797360195590.jpg',
+  joseph: '/images/artwork_saint_joseph_1797360198184.jpg',
+  manuscript: '/images/saint_manuscript_art_1797355527177.jpg',
 } as const;
 
 export function selectSacredArtworkForDay(

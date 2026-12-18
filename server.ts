@@ -31,7 +31,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Semi al Día server listening on http://localhost:${PORT}`);
+    console.log(`Verbum Daily server listening on http://localhost:${PORT}`);
   });
 }
 

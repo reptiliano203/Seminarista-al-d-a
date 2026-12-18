@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import type { NewsCategory, NewsItem } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
@@ -35,19 +35,47 @@ const CATEGORY_SUBTITLES: Record<Exclude<NewsCategory, 'Todas'>, string> = {
   México: 'Actualidad nacional de México (economía, sociedad, legislación e infraestructura) — 5 noticias principales',
 };
 
+const CATEGORY_FALLBACK_IMAGES: Record<Exclude<NewsCategory, 'Todas'>, string> = {
+  Vaticano: '/images/news_vatican_basilica_1797355525027.jpg',
+  'Iglesia en el Mundo': '/images/hero_liturgy_altar_1797355524288.jpg',
+  CEM: '/images/news_mexico_basilica_1797355525921.jpg',
+  México: '/images/news_mexico_basilica_1797355525921.jpg',
+};
+
+function isLikelyPortraitDocument(url: string): boolean {
+  return /cem\.org\.mx.*(?:captura|comunicado|mensaje|carta)/i.test(url);
+}
+
 const NewsCard: React.FC<{ item: NewsItem; index: number }> = ({ item, index }) => {
   const numLabel = String(index + 1).padStart(2, '0');
-  const hasPhoto = Boolean(item.imagePath);
+  const fallbackSrc = CATEGORY_FALLBACK_IMAGES[item.category];
+  const imgSrc = item.imagePath || fallbackSrc;
+  const [isPortrait, setIsPortrait] = useState(() =>
+    isLikelyPortraitDocument(imgSrc)
+  );
 
-  if (hasPhoto && item.imagePath && index === 0) {
+  const handleDimensions = ({ width, height }: { width: number; height: number }) => {
+    if (width > 0 && height > width * 1.15) {
+      setIsPortrait(true);
+    }
+  };
+
+  const imageFitClass = isPortrait
+    ? 'w-full h-full object-contain p-2 bg-[#F3EEE3]'
+    : 'w-full h-full object-cover object-top';
+
+  if (index === 0) {
     return (
       <article className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 md:col-span-2">
-        <div className="lg:col-span-5 aspect-[16/10] lg:aspect-auto overflow-hidden bg-[#F3EEE3] border-b lg:border-b-0 lg:border-r border-[#DFD5C3]">
+        <div className="lg:col-span-5 aspect-[16/10] lg:aspect-auto lg:min-h-[280px] overflow-hidden bg-[#F3EEE3] border-b lg:border-b-0 lg:border-r border-[#DFD5C3]">
           <SafeImage
-            src={item.imagePath}
+            src={imgSrc}
+            fallbackSrc={fallbackSrc}
             alt={item.imageAlt || item.title}
-            className="w-full h-full object-cover"
+            className={imageFitClass}
             fallbackTitle={item.category}
+            loading="eager"
+            onDimensions={handleDimensions}
           />
         </div>
         <div className="lg:col-span-7 flex flex-col justify-between p-6 sm:p-8">
@@ -93,16 +121,17 @@ const NewsCard: React.FC<{ item: NewsItem; index: number }> = ({ item, index }) 
   return (
     <article className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm overflow-hidden flex flex-col justify-between">
       <div>
-        {hasPhoto && item.imagePath && (
-          <div className="aspect-[16/9] w-full overflow-hidden bg-[#F3EEE3] border-b border-[#DFD5C3]">
-            <SafeImage
-              src={item.imagePath}
-              alt={item.imageAlt || item.title}
-              className="w-full h-full object-cover"
-              fallbackTitle={item.category}
-            />
-          </div>
-        )}
+        <div className="aspect-[16/9] w-full overflow-hidden bg-[#F3EEE3] border-b border-[#DFD5C3]">
+          <SafeImage
+            src={imgSrc}
+            fallbackSrc={fallbackSrc}
+            alt={item.imageAlt || item.title}
+            className={imageFitClass}
+            fallbackTitle={item.category}
+            loading="lazy"
+            onDimensions={handleDimensions}
+          />
+        </div>
 
         <div className="p-6">
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
@@ -207,6 +236,14 @@ export const NewsSection: React.FC<NewsSectionProps> = ({
                 className="underline underline-offset-4 hover:text-[#9E1C20]"
               >
                 CEM México
+              </a>
+              <a
+                href="https://www.eluniversal.com.mx/nacion/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-[#9E1C20]"
+              >
+                El Universal
               </a>
             </div>
           </div>

@@ -43,7 +43,7 @@ export const SantoralSection: React.FC<SantoralSectionProps> = ({
 }) => {
   const safePageSourceUrl = getSafeExternalUrl(sourceUrl);
   const featuredSaintWithImage = saints.find((s) => Boolean(s.imageUrl));
-  const fallbackImg = '/src/assets/images/saint_manuscript_art_1797355527177.jpg';
+  const fallbackImg = '/images/saint_manuscript_art_1797355527177.jpg';
   const sidebarImageSrc = featuredSaintWithImage?.imageUrl || fallbackImg;
   const sidebarImageAlt =
     featuredSaintWithImage?.imageCaption ||

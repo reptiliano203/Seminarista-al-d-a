@@ -6,36 +6,38 @@ import {
   parseDominicosReadings,
   parseGuadalajaraReadings,
   parseVaticanNewsReadings,
-} from '../src/lib/readingsParser';
+  cleanInlineText,
+  decodeHtmlEntities,
+} from '../src/lib/readingsParser.ts';
 import {
   parseVaticanNewsSaintDetail,
   parseVaticanNewsSantoralList,
-} from '../src/lib/santoralParser';
+} from '../src/lib/santoralParser.ts';
 import {
   extractVaticanEventPhoto,
   parseVaticanAngelusDocument,
   parseVaticanAngelusIndex,
   selectAngelusLinksForDate,
-} from '../src/lib/angelusParser';
+} from '../src/lib/angelusParser.ts';
 import {
   extractEwtnArticleLinks,
   isSafeHttpUrl,
+  normalizeNewsImageUrl,
   parseArticleOgAndLead,
   parseRssFeed,
   summaryToBullets,
-} from '../src/lib/newsParser';
+} from '../src/lib/newsParser.ts';
 import {
   isSafeLiturgiaPapalUrl,
   parseLiturgiaPapalCategoryList,
   parseLiturgiaPapalRitualArticle,
-} from '../src/lib/ritualesParser';
+} from '../src/lib/ritualesParser.ts';
 import {
   findSeedRitualDetail,
   LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL,
   LITURGIA_PAPAL_RITUALS_SEED,
-} from '../src/lib/ritualesSeed';
-import { cleanInlineText, decodeHtmlEntities } from '../src/lib/readingsParser';
-import type { NewsCategory, NewsItem, ReadingsSourceId, RitualCategory, RitualDetail, RitualSummary } from '../src/types/liturgy';
+} from '../src/lib/ritualesSeed.ts';
+import type { NewsCategory, NewsItem, ReadingsSourceId, RitualCategory, RitualDetail, RitualSummary } from '../src/types/liturgy.ts';
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -620,6 +622,11 @@ export function createApiApp(): Express {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  let newsCache: {
+    expiresAt: number;
+    payload: { items: NewsItem[]; citations: Array<{ url: string; title: string }> };
+  } | null = null;
+
   const router = express.Router();
 
   router.get('/health', (_req, res) => {
@@ -1060,13 +1067,18 @@ export function createApiApp(): Express {
 
   // Live grounded Catholic & Mexico news with real images + EWTN News (ACI Prensa)
   router.post('/news', async (req, res) => {
-    const { date } = req.body ?? {};
+    const { date, force } = req.body ?? {};
+
+    if (!force && newsCache && newsCache.expiresAt > Date.now()) {
+      res.json(newsCache.payload);
+      return;
+    }
 
     const enrichImagesFromOg = async (items: NewsItem[]): Promise<NewsItem[]> => {
       const needImage = items
         .map((item, idx) => ({ item, idx }))
         .filter(({ item }) => !item.imagePath)
-        .slice(0, 6);
+        .slice(0, 12);
 
       await Promise.all(
         needImage.map(async ({ item, idx }) => {
@@ -1077,8 +1089,8 @@ export function createApiApp(): Express {
           const ogMatch =
             /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i.exec(page.html) ||
             /<meta[^>]+content="([^"]+)"[^>]+property="og:image"/i.exec(page.html);
-          const ogUrl = isSafeHttpUrl(decodeHtmlEntities(ogMatch?.[1] || ''));
-          if (ogUrl && !/1200x630BN\.jpg|logo|avatar/i.test(ogUrl)) {
+          const ogUrl = normalizeNewsImageUrl(ogMatch?.[1]);
+          if (ogUrl) {
             items[idx] = {
               ...items[idx],
               imagePath: ogUrl,
@@ -1091,15 +1103,26 @@ export function createApiApp(): Express {
     };
 
     try {
-      const [vaticanRss, ewtnHome, desdeLaFeRss, cemRss, aristeguiRss, jornadaRss] =
-        await Promise.all([
-          fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 4500),
-          fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 4500),
-          fetchSafePageHtml('https://desdelafe.mx/feed/', 4500),
-          fetchSafePageHtml('https://www.cem.org.mx/feed/', 4500),
-          fetchSafePageHtml('https://aristeguinoticias.com/feed/', 4500),
-          fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 4000),
-        ]);
+      const [
+        vaticanRss,
+        ewtnHome,
+        desdeLaFeRss,
+        cemRss,
+        elUniversalRss,
+        bbcMundoRss,
+        jornadaRss,
+      ] = await Promise.all([
+        fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 4500),
+        fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 4500),
+        fetchSafePageHtml('https://desdelafe.mx/feed/', 4500),
+        fetchSafePageHtml('https://www.cem.org.mx/feed/', 4500),
+        fetchSafePageHtml(
+          'https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/nacion/?outputType=xml',
+          4500
+        ),
+        fetchSafePageHtml('https://feeds.bbci.co.uk/mundo/rss.xml', 4500),
+        fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 4000),
+      ]);
 
       const seenTitles = new Set<string>();
       const pushUnique = (
@@ -1114,10 +1137,15 @@ export function createApiApp(): Express {
         target.push(candidate);
       };
 
+      const prioritizeWithImages = <T extends { imageUrl?: string }>(list: T[]): T[] => [
+        ...list.filter((item) => Boolean(item.imageUrl)),
+        ...list.filter((item) => !item.imageUrl),
+      ];
+
       // 1) Vaticano (Vatican News RSS with 750x422 media:content)
       const vaticanItems: NewsItem[] = [];
       if (vaticanRss.ok) {
-        const parsedVat = parseRssFeed(vaticanRss.html, 12);
+        const parsedVat = prioritizeWithImages(parseRssFeed(vaticanRss.html, 12));
         for (const [i, art] of parsedVat.entries()) {
           pushUnique(
             vaticanItems,
@@ -1139,7 +1167,7 @@ export function createApiApp(): Express {
       // 2) Iglesia en el Mundo (EWTN News en Español / ACI Prensa + og:image)
       const worldItems: NewsItem[] = [];
       if (ewtnHome.ok) {
-        const ewtnLinks = extractEwtnArticleLinks(ewtnHome.html, 11);
+        const ewtnLinks = extractEwtnArticleLinks(ewtnHome.html, 12);
         const ewtnPages = await Promise.all(
           ewtnLinks.map(async (url) => ({
             url,
@@ -1169,12 +1197,12 @@ export function createApiApp(): Express {
 
       // 3) CEM (Conferencia del Episcopado Mexicano & Desde la Fe)
       const cemItems: NewsItem[] = [];
-      const cemPool = [
-        ...(cemRss.ok ? parseRssFeed(cemRss.html, 8).map((a) => ({ ...a, src: 'CEM (México)' })) : []),
+      const cemPool = prioritizeWithImages([
+        ...(cemRss.ok ? parseRssFeed(cemRss.html, 10).map((a) => ({ ...a, src: 'CEM (México)' })) : []),
         ...(desdeLaFeRss.ok
-          ? parseRssFeed(desdeLaFeRss.html, 10).map((a) => ({ ...a, src: 'Desde la Fe · México' }))
+          ? parseRssFeed(desdeLaFeRss.html, 12).map((a) => ({ ...a, src: 'Desde la Fe · México' }))
           : []),
-      ];
+      ]);
       for (const [i, art] of cemPool.entries()) {
         pushUnique(
           cemItems,
@@ -1192,16 +1220,19 @@ export function createApiApp(): Express {
         );
       }
 
-      // 4) México (Actualidad nacional general independiente de CEM)
+      // 4) México (El Universal Nación, BBC Mundo y La Jornada como respaldo)
       const mexicoItems: NewsItem[] = [];
-      const mxPool = [
-        ...(aristeguiRss.ok
-          ? parseRssFeed(aristeguiRss.html, 10).map((a) => ({ ...a, src: 'Aristegui Noticias' }))
+      const mxPool = prioritizeWithImages([
+        ...(elUniversalRss.ok
+          ? parseRssFeed(elUniversalRss.html, 10).map((a) => ({ ...a, src: 'El Universal (México)' }))
+          : []),
+        ...(bbcMundoRss.ok
+          ? parseRssFeed(bbcMundoRss.html, 8).map((a) => ({ ...a, src: 'BBC Mundo' }))
           : []),
         ...(jornadaRss.ok
           ? parseRssFeed(jornadaRss.html, 8).map((a) => ({ ...a, src: 'La Jornada (México)' }))
           : []),
-      ];
+      ]);
       for (const [i, art] of mxPool.entries()) {
         pushUnique(
           mexicoItems,
@@ -1222,7 +1253,7 @@ export function createApiApp(): Express {
       let combined = [...vaticanItems, ...worldItems, ...cemItems, ...mexicoItems];
       if (combined.length > 0) {
         combined = await enrichImagesFromOg(combined);
-        res.json({
+        const payload = {
           items: combined,
           citations: [
             { url: 'https://www.vaticannews.va/es.html', title: 'Vatican News (Español)' },
@@ -1231,9 +1262,15 @@ export function createApiApp(): Express {
               title: 'EWTN News · ACI Prensa',
             },
             { url: 'https://www.cem.org.mx/', title: 'CEM México' },
-            { url: 'https://aristeguinoticias.com/', title: 'Actualidad Nacional México' },
+            { url: 'https://www.eluniversal.com.mx/nacion/', title: 'El Universal (México)' },
+            { url: 'https://www.bbc.com/mundo', title: 'BBC Mundo' },
           ],
-        });
+        };
+        newsCache = {
+          expiresAt: Date.now() + 10 * 60 * 1000,
+          payload,
+        };
+        res.json(payload);
         return;
       }
 

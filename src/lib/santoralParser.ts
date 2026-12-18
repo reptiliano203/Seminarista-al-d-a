@@ -1,5 +1,5 @@
-import type { SaintEntry } from '../types/liturgy';
-import { cleanInlineText, htmlToParagraphs } from './readingsParser';
+import type { SaintEntry } from '../types/liturgy.ts';
+import { cleanInlineText, htmlToParagraphs } from './readingsParser.ts';
 
 const MONTHS_ES = [
   'enero',

@@ -1,4 +1,4 @@
-import type { RitualDetail, RitualSummary } from '../types/liturgy';
+import type { RitualDetail, RitualSummary } from '../types/liturgy.ts';
 
 export const LITURGIA_PAPAL_RITUALS_SEED: RitualSummary[] = [
   // Libros y Rituales

@@ -19,7 +19,7 @@ export function buildCuratedNews(day: LiturgicalDayInfo): NewsItem[] {
         'Los formadores son llamados a fomentar la vida comunitaria fraterna, la transparencia afectiva y la oración litúrgica.',
         'El documento pide integrar la pastoral parroquial desde los primeros años de formación teológica.',
       ],
-      imagePath: '/src/assets/images/news_vatican_basilica_1797355525027.jpg',
+      imagePath: '/images/news_vatican_basilica_1797355525027.jpg',
       imageAlt: 'Plaza y Basílica de San Pedro en el Vaticano',
     },
     {
@@ -88,7 +88,7 @@ export function buildCuratedNews(day: LiturgicalDayInfo): NewsItem[] {
         'Obispos de la región acordaron ampliar campañas de hospitalidad y protección para niñas, niños y familias.',
         'Seminaristas y religiosos participan en misiones de escucha y asistencia humanitaria en rutas clave.',
       ],
-      imagePath: '/src/assets/images/hero_liturgy_altar_1797355524288.jpg',
+      imagePath: '/images/hero_liturgy_altar_1797355524288.jpg',
       imageAlt: 'Capilla de seminario en oración por la Iglesia universal',
     },
     {
@@ -157,7 +157,7 @@ export function buildCuratedNews(day: LiturgicalDayInfo): NewsItem[] {
         'Se pide a todas las diócesis priorizar la misión territorial, la familia y la atención a los jóvenes.',
         'Se integran subsidios litúrgicos y catequéticos comunes para las parroquias y seminarios del país.',
       ],
-      imagePath: '/src/assets/images/news_mexico_basilica_1797355525921.jpg',
+      imagePath: '/images/news_mexico_basilica_1797355525921.jpg',
       imageAlt: 'Basílica de Santa María de Guadalupe en el Tepeyac',
     },
     {

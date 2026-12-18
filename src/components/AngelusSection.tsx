@@ -27,7 +27,7 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
 
   const featured = entries[0];
   const recent = entries.slice(1);
-  const fallbackBasilica = '/src/assets/images/news_vatican_basilica_1797355525027.jpg';
+  const fallbackBasilica = '/images/news_vatican_basilica_1797355525027.jpg';
 
   return (
     <section id="angelus" className="py-10 sm:py-14">

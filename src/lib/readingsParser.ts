@@ -3,7 +3,7 @@ import type {
   EuchologySet,
   ReadingPassage,
   ReadingsSourceId,
-} from '../types/liturgy';
+} from '../types/liturgy.ts';
 
 const NAMED_ENTITIES: Record<string, string> = {
   aacute: 'á',

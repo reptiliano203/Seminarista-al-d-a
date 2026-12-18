@@ -1,5 +1,5 @@
-import type { RitualCategory, RitualDetail, RitualSectionBlock, RitualSummary } from '../types/liturgy';
-import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser';
+import type { RitualCategory, RitualDetail, RitualSectionBlock, RitualSummary } from '../types/liturgy.ts';
+import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser.ts';
 
 export function isSafeLiturgiaPapalUrl(rawUrl: string | undefined): string | undefined {
   if (!rawUrl || typeof rawUrl !== 'string') return undefined;

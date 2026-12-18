@@ -1,5 +1,5 @@
-import type { NewsCategory, NewsItem } from '../types/liturgy';
-import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser';
+import type { NewsCategory, NewsItem } from '../types/liturgy.ts';
+import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser.ts';
 
 export interface ParsedFeedArticle {
   title: string;
@@ -8,6 +8,21 @@ export interface ParsedFeedArticle {
   summary: string;
   imageUrl?: string;
   categoryHint?: string;
+}
+
+const GENERIC_IMAGE_PATTERN =
+  /1200x630BN\.jpg|default[-_]?og|\/(?:logo|favicon|avatar|placeholder)(?:[-_.]|$)/i;
+
+export function normalizeNewsImageUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const decoded = decodeHtmlEntities(raw).trim();
+  const safe = isSafeHttpUrl(decoded);
+  if (!safe) return undefined;
+  if (GENERIC_IMAGE_PATTERN.test(safe)) return undefined;
+  return safe.replace(
+    /https?:\/\/ichef\.bbci\.co\.uk\/ace\/ws\/(?:240|320|400|480)\//i,
+    'https://ichef.bbci.co.uk/ace/ws/800/'
+  );
 }
 
 function stripCdata(raw: string): string {
@@ -84,6 +99,7 @@ export function parseRssFeed(xml: string, limit = 12): ParsedFeedArticle[] {
 
     const mediaMatch =
       /<media:content[^>]+url="([^"]+)"/i.exec(block) ||
+      /<media:thumbnail[^>]+url="([^"]+)"/i.exec(block) ||
       /<enclosure[^>]+url="([^"]+)"/i.exec(block);
     const inlineImgMatch = /<img[^>]+src="([^"]+)"/i.exec(`${descRaw} ${contentRaw}`);
 
@@ -92,7 +108,7 @@ export function parseRssFeed(xml: string, limit = 12): ParsedFeedArticle[] {
     if (!title || !link) continue;
 
     const rawImg = mediaMatch?.[1] || inlineImgMatch?.[1];
-    const imageUrl = isSafeHttpUrl(decodeHtmlEntities(rawImg || ''));
+    const imageUrl = normalizeNewsImageUrl(rawImg);
 
     const summary = cleanInlineText(stripCdata(descRaw || contentRaw));
 
@@ -176,7 +192,7 @@ export function parseArticleOgAndLead(
       ? bulletPool.map((b) => (b.length > 220 ? `${b.slice(0, 215).replace(/\s+\S*$/, '')}…` : b))
       : [`Nota completa en ${sourceName}: ${title}.`];
 
-  const imageUrl = isSafeHttpUrl(decodeHtmlEntities(ogImage || ''));
+  const imageUrl = normalizeNewsImageUrl(ogImage);
   const dateLabel = pubTime ? formatRssDateEs(pubTime) : 'Reciente';
 
   const inferredCategory: Exclude<NewsCategory, 'Todas'> =

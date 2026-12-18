@@ -69,3 +69,45 @@ test('parseArticleOgAndLead extracts EWTN og:image, title, and bullets', () => {
   assert.equal(item.sourceName, 'EWTN News (ACI Prensa)');
   assert.ok(item.bullets.length >= 2);
 });
+
+test('parseRssFeed extracts media:thumbnail, upgrades BBC resolution, decodes &amp;, and filters generic logos', () => {
+  const xml = `
+    <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+      <channel>
+        <item>
+          <title>Nota BBC Mundo</title>
+          <link>https://www.bbc.com/mundo/articles/ejemplo</link>
+          <pubDate>Fri, 18 Dec 2026 09:00:00 GMT</pubDate>
+          <description>Resumen breve de actualidad internacional y de México.</description>
+          <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/ws/240/cpsprodpb/abc/live/photo.jpg" />
+        </item>
+        <item>
+          <title>Nota El Universal</title>
+          <link>https://www.eluniversal.com.mx/nacion/ejemplo/</link>
+          <pubDate>Fri, 18 Dec 2026 10:00:00 GMT</pubDate>
+          <description>Actualidad nacional desde la Ciudad de México.</description>
+          <media:content url="https://www.eluniversal.com.mx/resizer/v2/ABC.jpg?auth=1234&amp;width=1200" />
+        </item>
+        <item>
+          <title>Nota La Jornada logo genérico</title>
+          <link>https://www.jornada.com.mx/noticia/ejemplo</link>
+          <pubDate>Fri, 18 Dec 2026 11:00:00 GMT</pubDate>
+          <description>Texto de ejemplo sin fotografía editorial.</description>
+          <enclosure url="https://www.jornada.com.mx/imagemeta/1200x630BN.jpg" type="image/jpeg" />
+        </item>
+      </channel>
+    </rss>
+  `;
+
+  const items = parseRssFeed(xml);
+  assert.equal(items.length, 3);
+  assert.equal(
+    items[0].imageUrl,
+    'https://ichef.bbci.co.uk/ace/ws/800/cpsprodpb/abc/live/photo.jpg'
+  );
+  assert.equal(
+    items[1].imageUrl,
+    'https://www.eluniversal.com.mx/resizer/v2/ABC.jpg?auth=1234&width=1200'
+  );
+  assert.equal(items[2].imageUrl, undefined);
+});
