@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import type { EuchologySet, LiturgicalDayInfo, SaintEntry } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
+import { CatholicEmblem, SectionEmblemHeader } from './CatholicEmblems';
 
 interface SantoralSectionProps {
   day: LiturgicalDayInfo;
@@ -66,15 +67,12 @@ export const SantoralSection: React.FC<SantoralSectionProps> = ({
         </div>
 
         <div className="pb-8 border-b border-[#DFD5C3]">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-            03 · Martirologio Romano y Calendario CEM · {day.formattedDate}
-          </p>
-          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-            Santoral del Día
-          </h1>
-          <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
-            Memoria litúrgica, biografía, patronazgos y enseñanza espiritual de los santos y beatos conmemorados el {day.formattedDate}.
-          </p>
+          <SectionEmblemHeader
+            symbol="palmMartyr"
+            kicker={`03 · Martirologio Romano y Calendario CEM · ${day.formattedDate}`}
+            title="Santoral del Día"
+            subtitle={`Memoria litúrgica, biografía, patronazgos y enseñanza espiritual de los santos y beatos conmemorados el ${day.formattedDate}.`}
+          />
         </div>
 
         {/* Sync status & external verification bar */}
@@ -149,24 +147,32 @@ export const SantoralSection: React.FC<SantoralSectionProps> = ({
 
                 return (
                   <article key={`${selectedDate}-${saint.name}`} className="pt-8 first:pt-0">
-                    <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
-                      <span className="font-semibold text-[#9E1C20]">{saint.rankLabel}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{saint.century}</span>
-                      {saint.isMexicanOrCEM && (
-                        <>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
+                          <span className="font-semibold text-[#9E1C20]">{saint.rankLabel}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#9E1C20]">
-                            Calendario propio CEM (México)
-                          </span>
-                        </>
-                      )}
-                    </div>
+                          <span>{saint.century}</span>
+                          {saint.isMexicanOrCEM && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-semibold text-[#9E1C20]">
+                                Calendario propio CEM (México)
+                              </span>
+                            </>
+                          )}
+                        </div>
 
-                    <h2 className="mt-2 font-serif text-3xl font-semibold text-[#1C1815]">
-                      {saint.name}
-                    </h2>
-                    <p className="mt-1 text-sm font-medium text-[#5A5046]">{saint.title}</p>
+                        <h2 className="mt-2 font-serif text-3xl font-semibold text-[#1C1815]">
+                          {saint.name}
+                        </h2>
+                        <p className="mt-1 text-sm font-medium text-[#5A5046]">{saint.title}</p>
+                      </div>
+                      <CatholicEmblem
+                        name={saint.isMexicanOrCEM ? 'guadalupeRose' : 'palmMartyr'}
+                        className="w-8 h-8 hidden sm:block mt-1"
+                      />
+                    </div>
 
                     <div className="mt-4 space-y-3 max-w-prose">
                       {paragraphs.map((paragraph, pIdx) => (
@@ -229,9 +235,12 @@ export const SantoralSection: React.FC<SantoralSectionProps> = ({
               </p>
 
               <div className="mt-6 pt-5 border-t border-[#DFD5C3] space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                  Conmemoración en la Liturgia (CEM)
-                </p>
+                <div className="flex items-center gap-2">
+                  <CatholicEmblem name="trefoilCross" className="w-6 h-6" />
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                    Conmemoración en la Liturgia (CEM)
+                  </p>
+                </div>
                 <p className="text-sm text-[#5A5046] leading-relaxed">{day.cemNote}</p>
                 <div className="pt-3 border-t border-[#DFD5C3]/80">
                   <p className="text-xs font-semibold text-[#9E1C20]">

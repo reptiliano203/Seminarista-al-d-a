@@ -38,7 +38,22 @@ import {
   LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL,
   LITURGIA_PAPAL_RITUALS_SEED,
 } from '../src/lib/ritualesSeed.ts';
-import type { NewsCategory, NewsItem, ReadingsSourceId, RitualCategory, RitualDetail, RitualSummary } from '../src/types/liturgy.ts';
+import {
+  buildGitHubLiturgyHourUrl,
+  decodeResponseBuffer,
+  parseGitHubLiturgyHtml,
+  parseOracionHorasPostHtml,
+} from '../src/lib/liturgyHoursParser.ts';
+import type {
+  CanonicalHour,
+  LiturgySourceId,
+  NewsCategory,
+  NewsItem,
+  ReadingsSourceId,
+  RitualCategory,
+  RitualDetail,
+  RitualSummary,
+} from '../src/types/liturgy.ts';
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -676,6 +691,156 @@ export function createApiApp(): Express {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Error al consultar la liturgia con Gemini.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Live Liturgia de las Horas synchronization from selected source (GitHub first, Blogspot, USCCB)
+  router.post('/liturgy/source-live', async (req, res) => {
+    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+    if (!dateMatch) {
+      res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
+      return;
+    }
+
+    const rawHour = req.body?.hour;
+    const hour: CanonicalHour =
+      rawHour === 'oficio' ||
+      rawHour === 'laudes' ||
+      rawHour === 'intermedia' ||
+      rawHour === 'visperas' ||
+      rawHour === 'completas'
+        ? rawHour
+        : 'laudes';
+
+    const rawSourceId = req.body?.sourceId;
+    const sourceId: LiturgySourceId =
+      rawSourceId === 'oracion_horas' || rawSourceId === 'usccb' ? rawSourceId : 'github';
+
+    const ddNum = Number(dateMatch[3]);
+    const mmNum = Number(dateMatch[2]);
+    const MONTHS_ES = [
+      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+    ];
+    const targetMonthName = MONTHS_ES[Math.max(0, Math.min(11, mmNum - 1))];
+
+    const fetchDecodedHtml = async (url: string, timeoutMs = 6500): Promise<{ ok: boolean; html: string }> => {
+      try {
+        const resp = await fetch(url, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/json',
+            'Accept-Language': 'es-ES,es;q=0.9',
+          },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!resp.ok) return { ok: false, html: '' };
+        const buf = await resp.arrayBuffer();
+        return { ok: true, html: decodeResponseBuffer(buf, resp.headers.get('content-type')) };
+      } catch {
+        return { ok: false, html: '' };
+      }
+    };
+
+    const fetchGitHub = async () => {
+      const url = buildGitHubLiturgyHourUrl(rawDate, hour);
+      const page = await fetchDecodedHtml(url, 6500);
+      if (!page.ok || !page.html) return null;
+      return parseGitHubLiturgyHtml(page.html, rawDate, hour, url);
+    };
+
+    const fetchBlogspot = async () => {
+      try {
+        const feedResp = await fetch(
+          'https://oraciondelashoras.blogspot.com/feeds/posts/default?max-results=40&alt=json',
+          { signal: AbortSignal.timeout(6500) }
+        );
+        if (!feedResp.ok) return null;
+        const feedJson = (await feedResp.json()) as {
+          feed?: {
+            entry?: Array<{
+              title?: { $t?: string };
+              published?: { $t?: string };
+              link?: Array<{ rel?: string; href?: string }>;
+            }>;
+          };
+        };
+        const entries = feedJson.feed?.entry ?? [];
+        const dayNeedle = new RegExp(`\\b0?${ddNum}\\s+DE\\s+${targetMonthName}\\b`, 'i');
+        const matched = entries.find((e) => {
+          const title = e.title?.$t ?? '';
+          const pub = e.published?.$t ?? '';
+          return (dayNeedle.test(title) && (!pub || pub.startsWith(dateMatch[1]))) || pub.startsWith(rawDate);
+        });
+        if (!matched) return null;
+        const postUrl = matched.link?.find((l) => l.rel === 'alternate')?.href;
+        if (!postUrl || !/^https:\/\/oraciondelashoras\.blogspot\.com\//i.test(postUrl)) return null;
+        const postPage = await fetchDecodedHtml(postUrl, 7500);
+        if (!postPage.ok || !postPage.html) return null;
+        return parseOracionHorasPostHtml(postPage.html, rawDate, hour, postUrl, matched.title?.$t);
+      } catch {
+        return null;
+      }
+    };
+
+    try {
+      if (sourceId === 'github') {
+        const gh = await fetchGitHub();
+        if (gh) {
+          res.json(gh);
+          return;
+        }
+        res.status(404).json({
+          error: `No se encontró la hora ${hour} del ${rawDate} en Liturgia de las Horas (GitHub).`,
+        });
+        return;
+      }
+
+      if (sourceId === 'oracion_horas') {
+        const blog = await fetchBlogspot();
+        if (blog) {
+          res.json(blog);
+          return;
+        }
+        const ghFallback = await fetchGitHub();
+        if (ghFallback) {
+          res.json({
+            ...ghFallback,
+            sourceId: 'oracion_horas',
+            sourceName: 'Oración de las Horas (complementado con GitHub)',
+            sourceSyncNote: `Oración de las Horas solo conserva entradas recientes en su feed público; se muestra la hora del ${rawDate} desde Liturgia de las Horas (GitHub).`,
+          });
+          return;
+        }
+        res.status(404).json({
+          error: `No se encontró la entrada del ${rawDate} en Oración de las Horas.`,
+        });
+        return;
+      }
+
+      // USCCB hosts official rubrics & guidance in Spanish rather than full daily hour text
+      const ghSupplement = await fetchGitHub();
+      if (ghSupplement) {
+        res.json({
+          ...ghSupplement,
+          sourceId: 'usccb',
+          sourceName: 'USCCB — Guía pastoral (texto del día vía GitHub)',
+          sourceUrl: 'https://www.usccb.org/es/prayer-and-worship/liturgy-of-the-hours',
+          sourceSyncNote:
+            'El portal de la USCCB ofrece la guía pastoral, rúbricas y enlaces editoriales en español; el texto completo de la hora se complementa desde Liturgia de las Horas (GitHub).',
+        });
+        return;
+      }
+
+      res.status(404).json({
+        error: 'El portal de la USCCB no publica directamente el texto completo diario; consulta el enlace oficial.',
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Error al sincronizar la Liturgia de las Horas.';
       res.status(502).json({ error: message });
     }
   });
@@ -1343,18 +1508,12 @@ export function createApiApp(): Express {
     const isEaster = season === 'Pascua' || season === 'Tiempo Pascual';
 
     try {
-      const useLeoXiv = rawDate >= '2025-05-11' || yyyy >= 2026;
+      const targetCompact = (rawDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const useLeoXiv = rawDate >= '2025-05-08' || yyyy >= 2026;
       const pontiffSlug = useLeoXiv ? 'leo-xiv' : 'francesco';
 
-      const indexUrls = [
-        `https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy}.index.html`,
-        ...(isEaster
-          ? [`https://www.vatican.va/content/${pontiffSlug}/es/regina_coeli/${yyyy}.index.html`]
-          : []),
-      ];
-
-      const [indexPages, papaRss] = await Promise.all([
-        Promise.all(indexUrls.map((u) => fetchSafePageHtml(u, 4200))),
+      const [mainIndexPage, papaRss] = await Promise.all([
+        fetchSafePageHtml(`https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy}.index.html`, 4500),
         fetchSafePageHtml('https://www.vaticannews.va/es/papa.rss.xml', 4000),
       ]);
 
@@ -1362,14 +1521,25 @@ export function createApiApp(): Express {
         ? parseRssFeed(papaRss.html, 20).filter((a) => Boolean(a.imageUrl))
         : [];
 
-      const allIndexLinks = indexPages
-        .filter((p) => p.ok)
-        .flatMap((p) => parseVaticanAngelusIndex(p.html));
+      const allIndexLinks = mainIndexPage.ok ? parseVaticanAngelusIndex(mainIndexPage.html) : [];
 
-      // If requested year has no entries before target date (e.g. Jan 1–4), also try previous year index
-      if (allIndexLinks.length === 0 || allIndexLinks.every((l) => l.dateCompact > rawDate.replace(/-/g, ''))) {
+      // Only probe regina_coeli index if Easter and the main index has no Regina Caeli entries
+      if (isEaster && !allIndexLinks.some((l) => l.isReginaCaeli)) {
+        const reginaPage = await fetchSafePageHtml(
+          `https://www.vatican.va/content/${pontiffSlug}/es/regina_coeli/${yyyy}.index.html`,
+          3000
+        );
+        if (reginaPage.ok) {
+          allIndexLinks.push(...parseVaticanAngelusIndex(reginaPage.html));
+        }
+      }
+
+      // If requested year has no entries on or before target date (e.g. Jan 1–4), also load previous year index
+      if (allIndexLinks.length === 0 || allIndexLinks.every((l) => l.dateCompact > targetCompact)) {
+        const prevYear = yyyy - 1;
+        const prevPontiff = prevYear >= 2026 ? 'leo-xiv' : 'francesco';
         const prevIndex = await fetchSafePageHtml(
-          `https://www.vatican.va/content/${pontiffSlug}/es/angelus/${yyyy - 1}.index.html`,
+          `https://www.vatican.va/content/${prevPontiff}/es/angelus/${prevYear}.index.html`,
           3500
         );
         if (prevIndex.ok) {
@@ -1377,8 +1547,18 @@ export function createApiApp(): Express {
         }
       }
 
+      // Deduplicate and sort newest first
+      const seenUrls = new Set<string>();
+      const sortedLinks = allIndexLinks
+        .filter((l) => {
+          if (seenUrls.has(l.url)) return false;
+          seenUrls.add(l.url);
+          return true;
+        })
+        .sort((a, b) => b.dateCompact.localeCompare(a.dateCompact));
+
       const targetLinks = selectAngelusLinksForDate(
-        allIndexLinks,
+        sortedLinks,
         rawDate || new Date().toISOString().slice(0, 10),
         3
       );
@@ -1405,8 +1585,13 @@ export function createApiApp(): Express {
               imageUrl = rssPopeImages[0].imageUrl;
             }
 
+            const isExactDateMatch = link.dateCompact === targetCompact;
+
             return {
               ...parsed.entry,
+              dateCompact: link.dateCompact,
+              requestedDate: rawDate,
+              isExactDateMatch,
               ...(imageUrl
                 ? {
                     imageUrl,
@@ -1424,6 +1609,8 @@ export function createApiApp(): Express {
           res.json({
             entries: validEntries,
             citations: validEntries.map((e) => ({ url: e.sourceUrl, title: e.title })),
+            requestedDate: rawDate,
+            isExactDateMatch: Boolean(validEntries[0]?.isExactDateMatch),
           });
           return;
         }

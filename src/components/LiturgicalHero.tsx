@@ -12,6 +12,7 @@ import type {
   SacredArtwork,
 } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
+import { CatholicEmblem } from './CatholicEmblems';
 
 interface LiturgicalHeroProps {
   day: LiturgicalDayInfo;
@@ -37,24 +38,6 @@ const COLOR_TEXT_ACCENT: Record<LiturgicalColor, string> = {
   Morado: 'text-[#5A2D6A]',
   Rosa: 'text-[#9B3B5A]',
 };
-
-const ChiRhoEmblem: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
-  <svg
-    viewBox="0 0 64 64"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-  >
-    <circle cx="32" cy="32" r="29" stroke="#B88C32" strokeWidth="1.5" />
-    <circle cx="32" cy="32" r="24" stroke="#9E1C20" strokeWidth="1" strokeDasharray="2 2" />
-    <path
-      d="M32 13v38M32 14c7 0 11 3.5 11 8.5S39 31 32 31M18 22l28 20M46 22L18 42"
-      stroke="#9E1C20"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-  </svg>
-);
 
 export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
   day,
@@ -93,7 +76,7 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
                     Ciclo {day.cycleSunday} / {day.cycleWeekday}
                   </span>
                 </div>
-                <ChiRhoEmblem className="w-8 h-8 shrink-0 hidden sm:block" />
+                <CatholicEmblem name="chiRho" className="w-9 h-9 hidden sm:block" />
               </div>
 
               <h1 className="mt-6 font-serif text-3xl sm:text-5xl font-semibold text-[#1C1815] leading-[1.12] [text-wrap:balance] max-w-2xl">
@@ -125,9 +108,12 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
               {/* Jaculatoria del Día spotlight */}
               <div className="mt-8 pt-6 border-t border-[#DFD5C3]">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                    Jaculatoria del día · {activeJaculatoria.moment}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <CatholicEmblem name="sacredHeart" className="w-7 h-7" />
+                    <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                      Jaculatoria del día · {activeJaculatoria.moment}
+                    </span>
+                  </div>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -177,9 +163,12 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
             {liveLiturgySummary && (
               <div className="p-6 sm:p-8 border border-[#DFD5C3] bg-[#FCFBF7] rounded-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-[#9E1C20]/25 pb-3">
-                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#9E1C20]">
-                    Síntesis en vivo de fuentes oficiales ({day.date})
-                  </h2>
+                  <div className="flex items-center gap-2.5">
+                    <CatholicEmblem name="openGospel" className="w-7 h-7" />
+                    <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#9E1C20]">
+                      Síntesis en vivo de fuentes oficiales ({day.date})
+                    </h2>
+                  </div>
                   <span className="text-xs text-[#5A5046]">Consulta verificada</span>
                 </div>
                 <div className="mt-4 text-sm sm:text-base text-[#1C1815] leading-relaxed whitespace-pre-line">
@@ -221,9 +210,12 @@ export const LiturgicalHero: React.FC<LiturgicalHeroProps> = ({
 
               <figcaption className="mt-3 pt-3 border-t border-[#DFD5C3] space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-serif text-xl font-semibold text-[#1C1815] leading-snug">
-                    {artwork.title}
-                  </p>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <CatholicEmblem name="trefoilCross" className="w-6 h-6 mt-0.5" />
+                    <p className="font-serif text-xl font-semibold text-[#1C1815] leading-snug">
+                      {artwork.title}
+                    </p>
+                  </div>
                   {onNextArtwork && (
                     <button
                       type="button"

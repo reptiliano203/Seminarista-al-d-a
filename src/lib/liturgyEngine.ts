@@ -9,6 +9,7 @@ import type {
   JaculatoriaOption,
   LiturgicalColor,
   LiturgicalDayInfo,
+  LiturgySourceOption,
   MonicionesSet,
   NewsItem,
   PatristicReflection,
@@ -69,6 +70,57 @@ export const OFFICIAL_LITURGY_SOURCES = [
     scope: 'Guía pastoral y rúbricas',
   },
 ] as const;
+
+export function buildLiturgySourcesForDate(
+  dateStr: string,
+  hour: CanonicalHour
+): LiturgySourceOption[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const ghMonths = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const ghFiles: Record<CanonicalHour, string> = {
+    oficio: 'oficio.htm',
+    laudes: 'laudes.htm',
+    intermedia: 'sexta.htm',
+    visperas: 'visperas.htm',
+    completas: 'completas.htm',
+  };
+  const ghUrl = match
+    ? `https://liturgiadelashoras.github.io/sync/${match[1]}/${ghMonths[Math.max(0, Math.min(11, Number(match[2]) - 1))]}/${match[3]}/${ghFiles[hour]}`
+    : 'https://liturgiadelashoras.github.io/';
+
+  return [
+    {
+      id: 'github',
+      name: 'Liturgia de las Horas (GitHub)',
+      url: ghUrl,
+      scope: 'Oficio Divino completo en español',
+      editorialFocus:
+        'Publica el texto completo del día con sus rúbricas en rojo, salmos, cánticos, himnos, lecturas y preces organizados por hora canónica.',
+      translationNote:
+        'Traducción clásica de la edición española de la Liturgia de las Horas (CEE).',
+    },
+    {
+      id: 'oracion_horas',
+      name: 'Oración de las Horas',
+      url: 'https://oraciondelashoras.blogspot.com/',
+      scope: 'Oficio, Laudes, Intermedias, Vísperas y Completas',
+      editorialFocus:
+        'Publicación diaria preparada por el P. Francisco Javier Rebollo León con las horas canónicas reunidas en una sola entrada por fecha.',
+      translationNote:
+        'Versión española íntegra preparada para el rezo diario comunitario o personal.',
+    },
+    {
+      id: 'usccb',
+      name: 'USCCB — Liturgia de las Horas',
+      url: 'https://www.usccb.org/es/prayer-and-worship/liturgy-of-the-hours',
+      scope: 'Guía pastoral y rúbricas (Conferencia Episcopal de EE. UU.)',
+      editorialFocus:
+        'Ofrece orientaciones pastorales, estructura y rúbricas oficiales en español para la celebración del Oficio Divino.',
+      translationNote:
+        'Presenta la edición litúrgica de referencia para la Iglesia en EE. UU.; se complementa con el texto del día.',
+    },
+  ];
+}
 
 export function buildReadingsSourcesForDate(dateStr: string): ReadingsSourceOption[] {
   const parsed = parseLocalDate(dateStr);

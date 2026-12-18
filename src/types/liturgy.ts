@@ -23,6 +23,44 @@ export interface AngelusEntry {
   imageUrl?: string;
   imageAlt?: string;
   isReginaCaeli?: boolean;
+  dateCompact?: string;
+  isExactDateMatch?: boolean;
+  requestedDate?: string;
+}
+
+export type LiturgySourceId = 'github' | 'oracion_horas' | 'usccb';
+
+export interface LiturgySourceOption {
+  id: LiturgySourceId;
+  name: string;
+  url: string;
+  scope: string;
+  editorialFocus: string;
+  translationNote: string;
+}
+
+export interface LiveLiturgyHourLine {
+  text: string;
+  isRubric?: boolean;
+  rubricPrefix?: string;
+}
+
+export interface LiveLiturgyHourSection {
+  rubricHeading?: string;
+  lines: LiveLiturgyHourLine[];
+}
+
+export interface LiveLiturgyHourResponse {
+  sourceId: LiturgySourceId;
+  sourceName: string;
+  sourceUrl: string;
+  date: string;
+  hour: CanonicalHour;
+  hourLabel: string;
+  dayTitle?: string;
+  sourceSyncNote?: string;
+  sections: LiveLiturgyHourSection[];
+  plainText?: string;
 }
 
 export type ReadingsSourceId = 'vatican_news' | 'dominicos' | 'arquidiocesis_gdl';

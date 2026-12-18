@@ -22,8 +22,10 @@ import type {
   CelebrationRank,
   DailyReadings,
   EuchologySet,
+  LiveLiturgyHourResponse,
   LiveReadingsResponse,
   LiveSantoralResponse,
+  LiturgySourceId,
   MonicionesSet,
   NewsCategory,
   NewsItem,
@@ -48,6 +50,7 @@ import { RitualesSection } from './components/RitualesSection';
 import { NewsSection } from './components/NewsSection';
 import { SavedPreparationsDrawer } from './components/SavedPreparationsDrawer';
 import { VerbumLogo } from './components/VerbumLogo';
+import { CatholicDivider, CatholicEmblem } from './components/CatholicEmblems';
 
 async function readJsonSafe<T>(res: Response): Promise<T | null> {
   try {
@@ -125,6 +128,11 @@ export default function App() {
 
   const [selectedRank, setSelectedRank] = useState<CelebrationRank>(bundle.day.defaultRank);
   const [selectedHour, setSelectedHour] = useState<CanonicalHour>('laudes');
+  const [liturgySourceId, setLiturgySourceId] = useState<LiturgySourceId>('github');
+  const [liveLiturgyHour, setLiveLiturgyHour] = useState<LiveLiturgyHourResponse | null>(null);
+  const [liturgySyncLoading, setLiturgySyncLoading] = useState(false);
+  const [liturgySyncError, setLiturgySyncError] = useState<string | null>(null);
+  const [liturgyReloadNonce, setLiturgyReloadNonce] = useState(0);
   const [readingsVariant, setReadingsVariant] = useState<'feria' | 'propio_santo'>('feria');
   const [readingsSourceId, setReadingsSourceId] = useState<ReadingsSourceId>('vatican_news');
   const [liveReadings, setLiveReadings] = useState<DailyReadings | null>(null);
@@ -330,6 +338,53 @@ export default function App() {
   useEffect(() => {
     setCustomPreces(hourPrep.preces.intentions);
   }, [hourPrep.preces.intentions]);
+
+  // Synchronize Liturgia de las Horas automatically with selected source (GitHub first), date & hour
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLiveLiturgyHour(null);
+    setLiturgySyncLoading(true);
+    setLiturgySyncError(null);
+
+    fetch('/api/liturgy/source-live', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        date: bundle.day.date,
+        hour: selectedHour,
+        sourceId: liturgySourceId,
+      }),
+    })
+      .then(async (res) => {
+        const data = await readJsonSafe<LiveLiturgyHourResponse & { error?: string }>(res);
+        if (!res.ok || !data?.sections?.length) {
+          throw new Error(data?.error || 'No se pudo sincronizar la fuente seleccionada para esta hora.');
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!active) return;
+        setLiveLiturgyHour(data);
+      })
+      .catch((err) => {
+        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
+        setLiturgySyncError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo consultar la fuente seleccionada; se muestra el texto base del calendario.'
+        );
+      })
+      .finally(() => {
+        if (active) setLiturgySyncLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [bundle.day.date, selectedHour, liturgySourceId, liturgyReloadNonce]);
 
   // Synchronize daily readings automatically with the selected date & source
   useEffect(() => {
@@ -948,6 +1003,7 @@ export default function App() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
+            <CatholicEmblem name="alphaOmega" className="w-6 h-6 hidden sm:block" />
             <span className="font-semibold uppercase tracking-widest text-[11px] text-[#9E1C20]">
               Día litúrgico
             </span>
@@ -1037,6 +1093,12 @@ export default function App() {
             rank={selectedRank}
             selectedHour={selectedHour}
             onHourChange={setSelectedHour}
+            selectedSourceId={liturgySourceId}
+            onSourceChange={setLiturgySourceId}
+            liveHourData={liveLiturgyHour}
+            syncLoading={liturgySyncLoading}
+            syncError={liturgySyncError}
+            onRefreshSourceHour={() => setLiturgyReloadNonce((n) => n + 1)}
             hourPrep={hourPrep}
             euchology={euchology}
             customPreces={customPreces}
@@ -1159,9 +1221,18 @@ export default function App() {
       </main>
 
       <footer className="bg-[#F3EEE3] border-t border-[#DFD5C3] border-b-[3px] border-b-[#9E1C20] py-10 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#5A5046]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <CatholicDivider symbol="trefoilCross" className="mb-8" />
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#5A5046]">
           <div>
-            <VerbumLogo sizeClassName="w-11 h-11" />
+            <div className="flex items-center gap-3">
+              <VerbumLogo sizeClassName="w-11 h-11" />
+              <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[#DFD5C3]">
+                <CatholicEmblem name="chiRho" className="w-6 h-6" />
+                <CatholicEmblem name="alphaOmega" className="w-6 h-6" />
+                <CatholicEmblem name="anchorCross" className="w-6 h-6" />
+              </div>
+            </div>
             <p className="mt-2">
               Ritual romano, Liturgia de las Horas, Mesa de la Palabra, servicio del ambón y vida eclesial.
             </p>
@@ -1247,6 +1318,7 @@ export default function App() {
             >
               Noticias
             </a>
+          </div>
           </div>
         </div>
       </footer>

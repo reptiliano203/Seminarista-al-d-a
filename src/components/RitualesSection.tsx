@@ -8,6 +8,19 @@ import {
   sanitizeFilenameSlug,
   triggerBlobDownload,
 } from '../lib/downloadHelper';
+import {
+  CatholicEmblem,
+  SectionEmblemHeader,
+  type CatholicSymbolName,
+} from './CatholicEmblems';
+
+const RITUAL_CATEGORY_EMBLEMS: Record<Exclude<RitualCategory, 'Todos'>, CatholicSymbolName> = {
+  'Libros y Rituales': 'ritualCross',
+  Sacramentos: 'anointingVessel',
+  Sacramentales: 'fleurDeLis',
+  'Liturgia Episcopal': 'mitreStaff',
+  'Ritos del Año': 'liturgicalSun',
+};
 
 interface RitualesSectionProps {
   rituals: RitualSummary[];
@@ -158,13 +171,11 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-              06 · Rituale Romanum · Acervo de Liturgia Papal
-            </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-              Rituales Eclesiales y Sacramentales
-            </h1>
+          <SectionEmblemHeader
+            symbol="ritualCross"
+            kicker="07 · Rituale Romanum · Acervo de Liturgia Papal"
+            title="Rituales Eclesiales y Sacramentales"
+          >
             <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
               Rúbricas en rojo, normas ceremoniales, sacramentales y ritos oficiales tomados directamente de{' '}
               <a
@@ -177,7 +188,7 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
               </a>
               .
             </p>
-          </div>
+          </SectionEmblemHeader>
 
           <button
             type="button"
@@ -298,9 +309,15 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
               <article>
                 {/* Running Header mimicking a printed Roman Ritual book page */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#9E1C20]/30">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                    Rituale · {activeDetail.category}
-                  </p>
+                  <div className="flex items-center gap-2.5">
+                    <CatholicEmblem
+                      name={RITUAL_CATEGORY_EMBLEMS[activeDetail.category]}
+                      className="w-7 h-7"
+                    />
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                      Rituale · {activeDetail.category}
+                    </p>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 no-print">
                     <button
                       type="button"

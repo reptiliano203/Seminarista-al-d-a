@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import type { AngelusEntry, LiturgicalDayInfo } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
+import { CatholicEmblem, SectionEmblemHeader } from './CatholicEmblems';
 
 interface AngelusSectionProps {
   day: LiturgicalDayInfo;
@@ -44,17 +45,12 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-              04 · Palabra del Santo Padre · {day.formattedDate}
-            </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-              {isEasterSeason ? 'Regina Caeli del Papa' : 'Ángelus del Papa'}
-            </h1>
-            <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
-              Síntesis por puntos concretos de la alocución papal dominical y festiva en la Plaza de San Pedro para la fecha seleccionada, acompañada de fotografía y oración mariana del mediodía.
-            </p>
-          </div>
+          <SectionEmblemHeader
+            symbol="marianMonogram"
+            kicker={`04 · Palabra del Santo Padre · ${day.formattedDate}`}
+            title={isEasterSeason ? 'Regina Caeli del Papa' : 'Ángelus del Papa'}
+            subtitle="Síntesis por puntos concretos de la alocución papal dominical y festiva en la Plaza de San Pedro para la fecha seleccionada, acompañada de fotografía y oración mariana del mediodía."
+          />
 
           <button
             type="button"
@@ -68,6 +64,32 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
             </span>
           </button>
         </div>
+
+        {featured && (
+          <div className="mt-5 px-4 py-2.5 border border-[#DFD5C3] bg-[#F3EEE3] rounded-sm text-xs text-[#5A5046] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {featured.isExactDateMatch ? (
+                <>
+                  <strong className="text-[#9E1C20]">Fecha exacta:</strong>{' '}
+                  {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'} pronunciado el{' '}
+                  {featured.dateLabel}.
+                </>
+              ) : featured.dateCompact ? (
+                <>
+                  <strong className="text-[#9E1C20]">Última alocución hasta el {day.formattedDate}:</strong>{' '}
+                  {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'} del {featured.dateLabel} (los días feriales no hay Ángelus papal salvo solemnidades).
+                </>
+              ) : (
+                <>
+                  Mostrando {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'} correspondiente a {day.formattedDate}.
+                </>
+              )}
+            </span>
+            {angelusLoading && (
+              <span className="italic text-[#9E1C20]">Sincronizando con vatican.va...</span>
+            )}
+          </div>
+        )}
 
         {angelusError && (
           <div
@@ -105,21 +127,26 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
                 )}
 
                 <div className="p-6 sm:p-8 space-y-5">
-                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
-                    <span className="font-semibold text-[#9E1C20]">
-                      {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{featured.dateLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{featured.popeName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{featured.liturgicalOccasion}</span>
-                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
+                        <span className="font-semibold text-[#9E1C20]">
+                          {featured.isReginaCaeli ? 'Regina Caeli' : 'Ángelus'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{featured.dateLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{featured.popeName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{featured.liturgicalOccasion}</span>
+                      </div>
 
-                  <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815] leading-snug">
-                    {featured.title}
-                  </h2>
+                      <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815] leading-snug">
+                        {featured.title}
+                      </h2>
+                    </div>
+                    <CatholicEmblem name="papalKeys" className="w-9 h-9 hidden sm:block" />
+                  </div>
 
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
@@ -211,13 +238,16 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
           <aside className="lg:col-span-4 space-y-6">
             <div className="bg-[#FCFBF7] border border-[#DFD5C3] border-t-2 border-t-[#9E1C20] rounded-sm p-6">
               <div className="space-y-3 pb-4 border-b border-[#DFD5C3]">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                    Oración del Mediodía
-                  </p>
-                  <h2 className="mt-1 font-serif text-2xl font-semibold text-[#1C1815]">
-                    {prayerMode === 'angelus' ? 'El Ángelus' : 'Regina Caeli'}
-                  </h2>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                      Oración del Mediodía
+                    </p>
+                    <h2 className="mt-1 font-serif text-2xl font-semibold text-[#1C1815]">
+                      {prayerMode === 'angelus' ? 'El Ángelus' : 'Regina Caeli'}
+                    </h2>
+                  </div>
+                  <CatholicEmblem name="fleurDeLis" className="w-8 h-8" />
                 </div>
 
                 <div
@@ -321,9 +351,12 @@ export const AngelusSection: React.FC<AngelusSectionProps> = ({
             </div>
 
             <div className="bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                Fuentes oficiales del Santo Padre
-              </h3>
+              <div className="flex items-center gap-2.5">
+                <CatholicEmblem name="papalKeys" className="w-6 h-6" />
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                  Fuentes oficiales del Santo Padre
+                </h3>
+              </div>
               <ul className="mt-4 space-y-3 divide-y divide-[#DFD5C3]/70">
                 <li className="pt-1">
                   <a

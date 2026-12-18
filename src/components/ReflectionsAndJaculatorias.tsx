@@ -6,6 +6,17 @@ import type {
   PatristicReflection,
   TraditionFilter,
 } from '../types/liturgy';
+import {
+  CatholicEmblem,
+  SectionEmblemHeader,
+  type CatholicSymbolName,
+} from './CatholicEmblems';
+
+const TRADITION_EMBLEMS: Record<Exclude<TraditionFilter, 'Todas'>, CatholicSymbolName> = {
+  'Padres Apostólicos': 'ichthys',
+  'Doctores de la Iglesia': 'holySpiritDove',
+  Magisterio: 'papalKeys',
+};
 
 interface ReflectionsAndJaculatoriasProps {
   day: LiturgicalDayInfo;
@@ -67,23 +78,19 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-              05 · Patrística, Doctores y Magisterio · {day.formattedDate}
-            </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-              Reflexiones de las Lecturas y Jaculatorias
-            </h1>
-            <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
-              Meditación teológica y pastoral renovada cada jornada sobre las lecturas del día, acompañada de jaculatorias breves tomadas de la eucología.
-            </p>
+          <SectionEmblemHeader
+            symbol="holySpiritDove"
+            kicker={`05 · Patrística, Doctores y Magisterio · ${day.formattedDate}`}
+            title="Reflexiones de las Lecturas y Jaculatorias"
+            subtitle="Meditación teológica y pastoral renovada cada jornada sobre las lecturas del día, acompañada de jaculatorias breves tomadas de la eucología."
+          >
             {readingCitations && (
               <p className="mt-2 text-xs text-[#1C1815]">
                 <span className="font-semibold text-[#9E1C20]">Lecturas meditadas hoy: </span>
                 <span className="font-mono">{readingCitations}</span>
               </p>
             )}
-          </div>
+          </SectionEmblemHeader>
 
           <div className="flex flex-wrap items-center gap-3">
             <div
@@ -143,10 +150,16 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
               className="bg-[#FCFBF7] border border-[#DFD5C3] border-t-2 border-t-[#9E1C20] rounded-sm p-6 flex flex-col justify-between"
             >
               <div>
-                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046]">
-                  <span className="font-semibold text-[#9E1C20]">{item.tradition}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{item.sourceWork}</span>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#5A5046] min-w-0">
+                    <span className="font-semibold text-[#9E1C20]">{item.tradition}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{item.sourceWork}</span>
+                  </div>
+                  <CatholicEmblem
+                    name={TRADITION_EMBLEMS[item.tradition]}
+                    className="w-7 h-7"
+                  />
                 </div>
 
                 <h2 className="mt-3 font-serif text-xl sm:text-2xl font-semibold text-[#1C1815] leading-snug">
@@ -180,13 +193,16 @@ export const ReflectionsAndJaculatorias: React.FC<ReflectionsAndJaculatoriasProp
         {/* Jaculatorias del Día Picker */}
         <div className="mt-12 bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#DFD5C3]">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                Oración breve para la jornada
-              </p>
-              <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815]">
-                Opciones de Jaculatoria del Día (Eucología CEM)
-              </h2>
+            <div className="flex items-center gap-3">
+              <CatholicEmblem name="sacredHeart" className="w-9 h-9" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                  Oración breve para la jornada
+                </p>
+                <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-semibold text-[#1C1815]">
+                  Opciones de Jaculatoria del Día (Eucología CEM)
+                </h2>
+              </div>
             </div>
             <p className="text-xs text-[#5A5046]">
               Elige una jaculatoria para repetir en los cambios de actividad o ante el Sagrario.

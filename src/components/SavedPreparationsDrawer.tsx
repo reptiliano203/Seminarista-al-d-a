@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Copy, Trash2, X } from 'lucide-react';
 import type { SavedPreparation } from '../types/liturgy';
+import { CatholicEmblem } from './CatholicEmblems';
 
 interface SavedPreparationsDrawerProps {
   open: boolean;
@@ -32,13 +33,16 @@ export const SavedPreparationsDrawer: React.FC<SavedPreparationsDrawerProps> = (
     >
       <div className="w-full max-w-lg bg-[#FCFBF7] h-full shadow-xl border-l border-[#DFD5C3] flex flex-col">
         <div className="px-6 py-5 border-b border-[#DFD5C3] border-t-[3px] border-t-[#9E1C20] bg-[#F3EEE3] flex items-center justify-between gap-4">
-          <div>
-            <h2 id="saved-drawer-title" className="font-serif text-2xl font-semibold text-[#1C1815]">
-              Mis Preparaciones Guardadas
-            </h2>
-            <p className="text-xs text-[#5A5046] mt-0.5">
-              Hojas litúrgicas, preces y moniciones guardadas en este dispositivo.
-            </p>
+          <div className="flex items-center gap-3">
+            <CatholicEmblem name="anchorCross" className="w-8 h-8" />
+            <div>
+              <h2 id="saved-drawer-title" className="font-serif text-2xl font-semibold text-[#1C1815]">
+                Mis Preparaciones Guardadas
+              </h2>
+              <p className="text-xs text-[#5A5046] mt-0.5">
+                Hojas litúrgicas, preces y moniciones guardadas en este dispositivo.
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -52,7 +56,8 @@ export const SavedPreparationsDrawer: React.FC<SavedPreparationsDrawerProps> = (
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {preparations.length === 0 ? (
-            <div className="p-8 border border-[#DFD5C3] bg-[#F3EEE3] rounded-sm text-center">
+            <div className="p-8 border border-[#DFD5C3] bg-[#F3EEE3] rounded-sm text-center flex flex-col items-center">
+              <CatholicEmblem name="wheatGrapes" className="w-11 h-11 mb-3" />
               <p className="font-serif text-xl text-[#1C1815]">
                 Aún no tienes preparaciones guardadas
               </p>

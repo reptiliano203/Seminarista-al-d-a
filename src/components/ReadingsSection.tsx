@@ -7,6 +7,7 @@ import type {
   ReadingsSourceId,
 } from '../types/liturgy';
 import { buildReadingsSourcesForDate } from '../lib/liturgyEngine';
+import { CatholicEmblem, SectionEmblemHeader } from './CatholicEmblems';
 
 interface ReadingsSectionProps {
   day: LiturgicalDayInfo;
@@ -97,19 +98,13 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
           </button>
         </div>
 
-        {/* Header + Liturgical Form Variant */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#DFD5C3]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-              02 · Mesa de la Palabra · {day.formattedDate}
-            </p>
-            <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-              Lecturas del Día
-            </h1>
-            <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
-              Escoge la fuente oficial de consulta, la opción del Leccionario (feria o propio) y las lecturas a proclamar junto con la eucología sugerida de la CEM.
-            </p>
-          </div>
+          <SectionEmblemHeader
+            symbol="openGospel"
+            kicker={`02 · Mesa de la Palabra · ${day.formattedDate}`}
+            title="Lecturas del Día"
+            subtitle="Escoge la fuente oficial de consulta, la opción del Leccionario (feria o propio) y las lecturas a proclamar junto con la eucología sugerida de la CEM."
+          />
 
           <div
             role="tablist"
@@ -373,10 +368,13 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
             <div className="mt-6 space-y-8 divide-y divide-[#DFD5C3]/80">
               {includePrimera && (
                 <article>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                      {readings.primeraLectura.label}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CatholicEmblem name="ichthys" className="w-6 h-6" />
+                      <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                        {readings.primeraLectura.label}
+                      </span>
+                    </div>
                     <span className="font-mono text-xs text-[#5A5046] tabular-nums">
                       {readings.primeraLectura.citation}
                     </span>
@@ -394,10 +392,13 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
 
               {includeSalmo && (
                 <article className={includePrimera ? 'pt-6' : ''}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                      {readings.salmoResponsorial.label}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <CatholicEmblem name="psalmHarp" className="w-6 h-6" />
+                      <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                        {readings.salmoResponsorial.label}
+                      </span>
+                    </div>
                     <span className="font-mono text-xs text-[#5A5046] tabular-nums">
                       {readings.salmoResponsorial.citation}
                     </span>
@@ -462,10 +463,13 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
                   </article>
 
                   <article className="pt-6">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                        {readings.evangelio.label}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <CatholicEmblem name="wheatGrapes" className="w-6 h-6" />
+                        <span className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                          {readings.evangelio.label}
+                        </span>
+                      </div>
                       <span className="font-mono text-xs text-[#5A5046] tabular-nums">
                         {readings.evangelio.citation}
                       </span>
@@ -521,12 +525,17 @@ export const ReadingsSection: React.FC<ReadingsSectionProps> = ({
           {/* Right Sidebar: CEM Euchology Suggestion + Direct Links */}
           <aside className="lg:col-span-5 space-y-6">
             <div className="border border-[#DFD5C3] border-t-2 border-t-[#9E1C20] bg-[#FCFBF7] rounded-sm p-6 sm:p-8">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                Eucología del Día (Calendario CEM)
-              </p>
-              <h2 className="mt-2 font-serif text-3xl font-semibold text-[#1C1815]">
-                Sugerencia de Eucología
-              </h2>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                    Eucología del Día (Calendario CEM)
+                  </p>
+                  <h2 className="mt-2 font-serif text-3xl font-semibold text-[#1C1815]">
+                    Sugerencia de Eucología
+                  </h2>
+                </div>
+                <CatholicEmblem name="chaliceHost" className="w-9 h-9" />
+              </div>
               <p className="mt-2 text-sm text-[#5A5046] leading-relaxed">
                 {readings.euchologyNote}
               </p>

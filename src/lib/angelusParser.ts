@@ -147,16 +147,20 @@ export function parseVaticanAngelusDocument(
 
   const isRegina = isReginaCaeliFallback || /regina/i.test(titleFromHead + abstractLines.join(' '));
 
-  // Build 4 concise points from the main paragraphs
+  // Build 4 concise points from the main paragraphs without cutting mid-word unnecessarily
   const summaryBullets = rawParagraphs.slice(0, 4).map((p) => {
     const clean = p.replace(/\s+/g, ' ').trim();
-    return clean.length > 260 ? `${clean.slice(0, 255).replace(/\s+\S*$/, '')}…` : clean;
+    if (clean.length <= 420) return clean;
+    const trimmed = clean.slice(0, 415);
+    const sentenceEnd = Math.max(trimmed.lastIndexOf('. '), trimmed.lastIndexOf('! '), trimmed.lastIndexOf('? '));
+    if (sentenceEnd > 140) return trimmed.slice(0, sentenceEnd + 1).trim();
+    return `${trimmed.replace(/\s+\S*$/, '')}…`;
   });
 
   // Extract a quoted phrase or impactful sentence
   let keyQuote = '';
   for (const p of rawParagraphs) {
-    const q = /[«“]([^»”]{24,200})[»”]/.exec(p);
+    const q = /[«“]([^»”]{24,220})[»”]/.exec(p);
     if (q) {
       keyQuote = `«${q[1].trim()}»`;
       break;
@@ -164,19 +168,23 @@ export function parseVaticanAngelusDocument(
   }
   if (!keyQuote) {
     const firstSentence = rawParagraphs[0].split(/(?<=[.!?])\s+/)[0] || rawParagraphs[0];
-    keyQuote = `«${firstSentence.slice(0, 190)}»`;
+    keyQuote = `«${firstSentence.length > 220 ? `${firstSentence.slice(0, 215).replace(/\s+\S*$/, '')}…` : firstSentence}»`;
   }
 
   // Last substantive paragraph often includes the papal prayer intention or peace appeal
-  const lastMeaningful = rawParagraphs[rawParagraphs.length - 1] || '';
+  const lastMeaningful = (rawParagraphs[rawParagraphs.length - 1] || '').replace(/\s+/g, ' ').trim();
   const prayerIntention =
     lastMeaningful.length > 35 && rawParagraphs.length > 2
-      ? lastMeaningful.slice(0, 220).replace(/\s+\S*$/, '') + (lastMeaningful.length > 220 ? '…' : '')
+      ? lastMeaningful.length > 280
+        ? `${lastMeaningful.slice(0, 275).replace(/\s+\S*$/, '')}…`
+        : lastMeaningful
       : 'Por la paz en el mundo, los que sufren y la fidelidad al Evangelio.';
 
   const headline =
     titleFromHead ||
     `${isRegina ? 'Regina Caeli' : 'Ángelus'} del ${popeName} (${dateLabel})`;
+
+  const dateCompactMatch = /\/(\d{8})-[^/]+\.html/i.exec(docUrl);
 
   return {
     entry: {
@@ -191,6 +199,7 @@ export function parseVaticanAngelusDocument(
       sourceName: 'Santa Sede (vatican.va)',
       sourceUrl: docUrl,
       isReginaCaeli: isRegina,
+      ...(dateCompactMatch ? { dateCompact: dateCompactMatch[1] } : {}),
     },
     multimediaUrl,
   };

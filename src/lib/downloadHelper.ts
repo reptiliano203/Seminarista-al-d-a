@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import type {
   HourPreparation,
   LiturgicalDayInfo,
+  LiveLiturgyHourResponse,
   RitualDetail,
 } from '../types/liturgy';
 
@@ -439,6 +440,58 @@ export function buildLiturgyHourPdfBlob(
   customNotes: string
 ): Blob {
   return buildLiturgyHourPdf(day, rankLabel, hourPrep, customPreces, customNotes).output('blob');
+}
+
+export function buildLiveLiturgyHourPdf(
+  day: LiturgicalDayInfo,
+  rankLabel: string,
+  liveData: LiveLiturgyHourResponse,
+  customNotes: string
+): jsPDF {
+  const pdf = new RitualPdfWriter(
+    `Verbum Daily · ${liveData.sourceName} · ${day.formattedDate}`
+  );
+  pdf.addHeader(
+    `Verbum Daily · Liturgia de las Horas · ${liveData.sourceName}`,
+    `${liveData.hourLabel} — ${day.celebrationTitle}`,
+    `${rankLabel} · ${day.formattedDate} · ${liveData.dayTitle || `Semana ${day.psalterWeek}`}`,
+    liveData.sourceUrl
+  );
+
+  for (const section of liveData.sections) {
+    if (section.rubricHeading) {
+      pdf.addRubricHeading(section.rubricHeading);
+    }
+    for (const line of section.lines) {
+      if (!line.text) {
+        pdf.addParagraph('', { spaceAfter: 1.8 });
+        continue;
+      }
+      if (line.rubricPrefix) {
+        pdf.addLabeledParagraph(line.rubricPrefix, line.text);
+      } else if (line.isRubric) {
+        pdf.addParagraph(line.text, { italic: true, muted: true, fontSize: 10, spaceAfter: 1.6 });
+      } else {
+        pdf.addParagraph(line.text, { spaceAfter: 1.4 });
+      }
+    }
+  }
+
+  if (customNotes.trim()) {
+    pdf.addRubricHeading('Notas Pastorales');
+    pdf.addParagraph(customNotes.trim());
+  }
+
+  return pdf.finalize();
+}
+
+export function buildLiveLiturgyHourPdfBlob(
+  day: LiturgicalDayInfo,
+  rankLabel: string,
+  liveData: LiveLiturgyHourResponse,
+  customNotes: string
+): Blob {
+  return buildLiveLiturgyHourPdf(day, rankLabel, liveData, customNotes).output('blob');
 }
 
 export function buildRitualOriginalPdfProxyUrl(pdfUrl: string, title?: string): string {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Check, Copy, Sparkles } from 'lucide-react';
 import type { LiturgicalDayInfo, MonicionesSet } from '../types/liturgy';
+import { CatholicEmblem, SectionEmblemHeader } from './CatholicEmblems';
 
 interface MonicionesSectionProps {
   day: LiturgicalDayInfo;
@@ -57,15 +58,12 @@ export const MonicionesSection: React.FC<MonicionesSectionProps> = ({
         </div>
 
         <div className="pb-8 border-b border-[#DFD5C3]">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-            06 · Servicio del Ambón · {day.formattedDate}
-          </p>
-          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815]">
-            Moniciones Diarias Adaptables
-          </h1>
-          <p className="mt-2 text-base text-[#5A5046] max-w-2xl">
-            Indica el motivo o carácter de la celebración (aniversario sacerdotal, solemnidad, fiesta importante, vocaciones o intención particular) para adaptar las moniciones de entrada, lecturas y Evangelio.
-          </p>
+          <SectionEmblemHeader
+            symbol="amboScroll"
+            kicker={`06 · Servicio del Ambón · ${day.formattedDate}`}
+            title="Moniciones Diarias Adaptables"
+            subtitle="Indica el motivo o carácter de la celebración (aniversario sacerdotal, solemnidad, fiesta importante, vocaciones o intención particular) para adaptar las moniciones de entrada, lecturas y Evangelio."
+          />
         </div>
 
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -139,9 +137,12 @@ export const MonicionesSection: React.FC<MonicionesSectionProps> = ({
             )}
 
             <div className="pt-4 border-t border-[#DFD5C3]">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
-                Nota de rúbrica pastoral
-              </p>
+              <div className="flex items-center gap-2">
+                <CatholicEmblem name="incenseThurible" className="w-6 h-6" />
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#9E1C20]">
+                  Nota de rúbrica pastoral
+                </p>
+              </div>
               <p className="mt-1.5 text-sm text-[#5A5046] leading-relaxed">
                 {moniciones.rubricTip}
               </p>
@@ -151,13 +152,16 @@ export const MonicionesSection: React.FC<MonicionesSectionProps> = ({
           {/* Output Sheet Column */}
           <div className="lg:col-span-7 bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#9E1C20]/25">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#9E1C20]">
-                  Contexto aplicado
-                </p>
-                <h2 className="font-serif text-2xl font-semibold text-[#1C1815]">
-                  {moniciones.occasion}
-                </h2>
+              <div className="flex items-center gap-3">
+                <CatholicEmblem name="openGospel" className="w-8 h-8" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#9E1C20]">
+                    Contexto aplicado
+                  </p>
+                  <h2 className="font-serif text-2xl font-semibold text-[#1C1815]">
+                    {moniciones.occasion}
+                  </h2>
+                </div>
               </div>
 
               <button
