@@ -2504,72 +2504,19 @@ export function createApiApp(): Express {
   const ritualDetailCache = new Map<string, { expiresAt: number; detail: RitualDetail }>();
 
   const handleRitualesCatalog = async (_req: express.Request, res: express.Response) => {
-    try {
-      if (ritualCatalogCache && ritualCatalogCache.expiresAt > Date.now()) {
-        res.json({
-          items: ritualCatalogCache.items,
-          sourceUrl: 'https://liturgiapapal.org/',
-        });
-        return;
-      }
-
-      // Single parallel batch capped under Vercel 10s execution budget
-      const pages = await Promise.all(
-        RITUAL_CATEGORY_SOURCES.map(async (src) => ({
-          category: src.category,
-          page: await fetchSafePageHtml(src.url, 5500),
-        }))
-      );
-
-      const seenUrls = new Set<string>();
-      const items: RitualSummary[] = [];
-      const countsByCategory = new Map<Exclude<RitualCategory, 'Todos'>, number>();
-
-      for (const { category, page } of pages) {
-        if (!page.ok) continue;
-        const parsed = parseLiturgiaPapalCategoryList(page.html, category, 20);
-        for (const item of parsed) {
-          if (seenUrls.has(item.url)) continue;
-          seenUrls.add(item.url);
-          items.push(item);
-          countsByCategory.set(category, (countsByCategory.get(category) ?? 0) + 1);
-        }
-      }
-
-      // Guarantee every category stays populated even if upstream times out from serverless region
-      for (const src of RITUAL_CATEGORY_SOURCES) {
-        if ((countsByCategory.get(src.category) ?? 0) === 0) {
-          for (const seedItem of LITURGIA_PAPAL_RITUALS_SEED) {
-            if (seedItem.category !== src.category || seenUrls.has(seedItem.url)) continue;
-            seenUrls.add(seedItem.url);
-            items.push(seedItem);
-          }
-        }
-      }
-
-      ritualCatalogCache = {
-        expiresAt: Date.now() + 30 * 60 * 1000,
-        items,
-      };
-
-      res.json({
-        items,
-        sourceUrl: 'https://liturgiapapal.org/',
-      });
-    } catch {
-      res.json({
-        items: LITURGIA_PAPAL_RITUALS_SEED,
-        sourceUrl: 'https://liturgiapapal.org/',
-      });
-    }
+    res.json({
+      items: LITURGIA_PAPAL_RITUALS_SEED,
+      sourceUrl: 'https://liturgiapapal.org/',
+    });
   };
 
   router.route('/rituales').get(handleRitualesCatalog).post(handleRitualesCatalog);
 
-  // Fetch & structure an individual ritual page from liturgiapapal.org with resilient curated fallback
+  // Return verified PDF attachments for an individual ritual or direct PDF URL from liturgiapapal.org
   router.post('/rituales/detail', async (req, res) => {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-    const safeUrl = isSafeLiturgiaPapalUrl(rawUrl);
+    const safeDirectPdf = isSafeLiturgiaPapalPdfUrl(rawUrl);
+    const safeUrl = safeDirectPdf || isSafeLiturgiaPapalUrl(rawUrl);
     if (!safeUrl) {
       res.status(400).json({ error: 'URL de ritual inválida o fuera de liturgiapapal.org.' });
       return;
@@ -2587,6 +2534,30 @@ export function createApiApp(): Express {
 
     const safeTitle =
       typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : undefined;
+
+    // 1) Seeded verified entry -> return immediately with original PDFs
+    const seeded = findSeedRitualDetail(safeUrl);
+    if (seeded?.pdfAttachments?.length) {
+      res.json({ ritual: seeded });
+      return;
+    }
+
+    // 2) Direct PDF URL hosted on liturgiapapal.org -> return immediately without HTML parsing
+    if (safeDirectPdf) {
+      const title = safeTitle || 'Documento original de Liturgia Papal';
+      res.json({
+        ritual: {
+          id: `ritual-pdf-${Buffer.from(safeDirectPdf).toString('base64url').slice(0, 14)}`,
+          title,
+          category,
+          url: safeDirectPdf,
+          sourceName: 'Liturgia Papal (liturgiapapal.org)',
+          pdfAttachments: [{ title, url: safeDirectPdf }],
+          sections: [],
+        },
+      });
+      return;
+    }
     const safeSummary =
       typeof req.body?.summary === 'string' ? req.body.summary.trim().slice(0, 500) : undefined;
 

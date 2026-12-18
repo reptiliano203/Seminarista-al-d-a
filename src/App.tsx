@@ -575,9 +575,14 @@ export default function App() {
       title: ritual.title,
       category: ritual.category,
       summary: ritual.summary,
+      pdfAttachments: ritual.pdfAttachments,
     });
     if (immediateFallback) {
       setActiveRitualDetail(immediateFallback);
+      if (immediateFallback.pdfAttachments?.length) {
+        setRitualDetailLoading(false);
+        return;
+      }
     }
 
     setRitualDetailLoading(true);

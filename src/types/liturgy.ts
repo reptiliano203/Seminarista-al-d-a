@@ -342,6 +342,7 @@ export interface RitualSummary {
   url: string;
   sourceName: string;
   summary?: string;
+  pdfAttachments?: RitualPdfAttachment[];
 }
 
 export interface RitualSectionBlock {
