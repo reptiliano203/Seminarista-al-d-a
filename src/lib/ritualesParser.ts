@@ -1,4 +1,10 @@
-import type { RitualCategory, RitualDetail, RitualSectionBlock, RitualSummary } from '../types/liturgy.ts';
+import type {
+  RitualCategory,
+  RitualDetail,
+  RitualPdfAttachment,
+  RitualSectionBlock,
+  RitualSummary,
+} from '../types/liturgy.ts';
 import { cleanInlineText, decodeHtmlEntities, htmlToParagraphs } from './readingsParser.ts';
 
 export function isSafeLiturgiaPapalUrl(rawUrl: string | undefined): string | undefined {
@@ -26,6 +32,54 @@ export function isSafeLiturgiaPapalImageUrl(rawSrc: string | undefined): string 
   if (!safe) return undefined;
   if (/logo|icon|favicon|spinner/i.test(safe)) return undefined;
   return safe;
+}
+
+export function isSafeLiturgiaPapalPdfUrl(rawUrl: string | undefined): string | undefined {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined;
+  const trimmed = decodeHtmlEntities(rawUrl).trim();
+  if (!trimmed) return undefined;
+  let candidate = trimmed;
+  // Upgrade plain http:// links strictly for liturgiapapal.org
+  if (/^http:\/\/(?:www\.)?liturgiapapal\.org\//i.test(candidate)) {
+    candidate = candidate.replace(/^http:\/\//i, 'https://');
+  }
+  const safe = isSafeLiturgiaPapalUrl(candidate);
+  if (!safe) return undefined;
+  try {
+    const parsed = new URL(safe);
+    if (!parsed.pathname.toLowerCase().endsWith('.pdf')) return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export function extractLiturgiaPapalPdfAttachments(bodySlice: string): RitualPdfAttachment[] {
+  const seen = new Set<string>();
+  const attachments: RitualPdfAttachment[] = [];
+
+  for (const match of bodySlice.matchAll(/<a[^>]+href=["']([^"']*\.pdf[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const safePdfUrl = isSafeLiturgiaPapalPdfUrl(match[1]);
+    if (!safePdfUrl || seen.has(safePdfUrl)) continue;
+    seen.add(safePdfUrl);
+
+    const rawText = cleanInlineText(
+      decodeHtmlEntities(match[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' '))
+    );
+    const derivedName = (() => {
+      try {
+        const lastSegment = new URL(safePdfUrl).pathname.split('/').pop() || 'ritual.pdf';
+        return decodeURIComponent(lastSegment).replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      } catch {
+        return 'Documento PDF original';
+      }
+    })();
+
+    const title = rawText && rawText.length >= 3 ? rawText : derivedName;
+    attachments.push({ title, url: safePdfUrl });
+  }
+
+  return attachments;
 }
 
 export function parseLiturgiaPapalCategoryList(
@@ -168,6 +222,8 @@ export function parseLiturgiaPapalRitualArticle(
     sections.push({ paragraphs: paras.slice(0, 45) });
   }
 
+  const pdfAttachments = extractLiturgiaPapalPdfAttachments(bodySlice);
+
   return {
     id: `ritual-detail-${Buffer.from(sourceUrl).toString('base64url').slice(0, 14)}`,
     title,
@@ -175,6 +231,7 @@ export function parseLiturgiaPapalRitualArticle(
     url: sourceUrl,
     sourceName: 'Liturgia Papal (liturgiapapal.org)',
     ...(imageUrl ? { imageUrl } : {}),
-    sections: sections.slice(0, 45),
+    ...(pdfAttachments.length > 0 ? { pdfAttachments } : {}),
+    sections: sections.slice(0, 80),
   };
 }

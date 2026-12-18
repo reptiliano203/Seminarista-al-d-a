@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf';
 import type {
   HourPreparation,
   LiturgicalDayInfo,
@@ -22,6 +23,448 @@ export function sanitizeFilenameSlug(raw: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 64);
   return ascii || 'verbum-daily-documento';
+}
+
+/**
+ * Normalizes typography that standard PDF Latin-1 fonts (Times/Helvetica) do not support,
+ * while preserving Spanish accents, ñ, ü, ¿, ¡, «, », ·, and —.
+ */
+export function sanitizePdfText(raw: string): string {
+  return raw
+    .replace(/[\u2018\u2019\u201A]/g, "'")
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u2013]/g, '-')
+    .replace(/[\u2022]/g, '·')
+    .replace(/\u200B/g, '')
+    .replace(/[\u271D\u2720\u2629]/g, '+')
+    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF\u2014]/g, '');
+}
+
+const CRIMSON: [number, number, number] = [158, 28, 32]; // #9E1C20
+const INK: [number, number, number] = [28, 24, 21]; // #1C1815
+const MUTED: [number, number, number] = [90, 80, 70]; // #5A5046
+const RULE: [number, number, number] = [223, 213, 195]; // #DFD5C3
+const CREAM_BG: [number, number, number] = [243, 238, 227]; // #F3EEE3
+
+class RitualPdfWriter {
+  public readonly doc: jsPDF;
+  private readonly pageWidth: number;
+  private readonly pageHeight: number;
+  private readonly marginX = 20;
+  private readonly marginTop = 22;
+  private readonly marginBottom = 20;
+  private readonly contentWidth: number;
+  private y: number;
+
+  constructor(private readonly footerLabel: string) {
+    this.doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+    this.pageWidth = this.doc.internal.pageSize.getWidth();
+    this.pageHeight = this.doc.internal.pageSize.getHeight();
+    this.contentWidth = this.pageWidth - this.marginX * 2;
+    this.y = this.marginTop;
+    this.drawTopAccentBar();
+  }
+
+  private drawTopAccentBar() {
+    this.doc.setFillColor(...CRIMSON);
+    this.doc.rect(this.marginX, 12, this.contentWidth, 1.4, 'F');
+  }
+
+  private ensureSpace(neededMm: number) {
+    if (this.y + neededMm > this.pageHeight - this.marginBottom) {
+      this.doc.addPage();
+      this.drawTopAccentBar();
+      this.y = this.marginTop;
+    }
+  }
+
+  public addHeader(eyebrow: string, title: string, meta: string, sourceUrl?: string) {
+    this.doc.setFont('helvetica', 'bold');
+    this.doc.setFontSize(8.5);
+    this.doc.setTextColor(...CRIMSON);
+    const eyebrowLines = this.doc.splitTextToSize(
+      sanitizePdfText(eyebrow.toUpperCase()),
+      this.contentWidth
+    );
+    this.doc.text(eyebrowLines, this.marginX, this.y);
+    this.y += eyebrowLines.length * 4 + 2;
+
+    this.doc.setFont('times', 'bold');
+    this.doc.setFontSize(22);
+    this.doc.setTextColor(...INK);
+    const titleLines = this.doc.splitTextToSize(sanitizePdfText(title), this.contentWidth);
+    this.doc.text(titleLines, this.marginX, this.y);
+    this.y += titleLines.length * 8.2 + 1.5;
+
+    this.doc.setFont('times', 'italic');
+    this.doc.setFontSize(10);
+    this.doc.setTextColor(...MUTED);
+    const metaLines = this.doc.splitTextToSize(sanitizePdfText(meta), this.contentWidth);
+    this.doc.text(metaLines, this.marginX, this.y);
+    this.y += metaLines.length * 4.5;
+
+    if (sourceUrl && /^https:\/\//i.test(sourceUrl)) {
+      this.doc.setFont('helvetica', 'normal');
+      this.doc.setFontSize(8.5);
+      this.doc.setTextColor(...CRIMSON);
+      const label = sanitizePdfText(`Fuente original: ${sourceUrl}`);
+      const linkLines = this.doc.splitTextToSize(label, this.contentWidth);
+      this.doc.textWithLink(linkLines[0], this.marginX, this.y, { url: sourceUrl });
+      this.y += 4.5;
+    }
+
+    this.y += 2;
+    this.doc.setDrawColor(...RULE);
+    this.doc.setLineWidth(0.35);
+    this.doc.line(this.marginX, this.y, this.marginX + this.contentWidth, this.y);
+    this.y += 7;
+  }
+
+  public addRubricHeading(text: string) {
+    this.ensureSpace(16);
+    this.y += 3;
+    this.doc.setDrawColor(...RULE);
+    this.doc.setLineWidth(0.2);
+    this.doc.line(this.marginX, this.y - 3, this.marginX + this.contentWidth, this.y - 3);
+
+    this.doc.setFont('times', 'bold');
+    this.doc.setFontSize(13.5);
+    this.doc.setTextColor(...CRIMSON);
+    const lines = this.doc.splitTextToSize(sanitizePdfText(text), this.contentWidth);
+    this.ensureSpace(lines.length * 5.8 + 4);
+    this.doc.text(lines, this.marginX, this.y);
+    this.y += lines.length * 5.8 + 2.5;
+  }
+
+  public addSubHeading(text: string) {
+    this.ensureSpace(10);
+    this.y += 2;
+    this.doc.setFont('helvetica', 'bold');
+    this.doc.setFontSize(9.5);
+    this.doc.setTextColor(...CRIMSON);
+    const lines = this.doc.splitTextToSize(sanitizePdfText(text), this.contentWidth);
+    this.doc.text(lines, this.marginX, this.y);
+    this.y += lines.length * 4.5 + 1.8;
+  }
+
+  public addParagraph(
+    text: string,
+    opts?: { italic?: boolean; muted?: boolean; fontSize?: number; spaceAfter?: number }
+  ) {
+    const fontSize = opts?.fontSize ?? 11;
+    const lineHeight = fontSize * 0.48;
+    const style = opts?.italic ? 'italic' : 'normal';
+    const clean = sanitizePdfText(text);
+    const rawLines = clean.split('\n');
+
+    this.doc.setFont('times', style);
+    this.doc.setFontSize(fontSize);
+    this.doc.setTextColor(...(opts?.muted ? MUTED : INK));
+
+    for (const segment of rawLines) {
+      if (!segment.trim()) {
+        this.y += lineHeight * 0.5;
+        continue;
+      }
+      const wrapped = this.doc.splitTextToSize(segment, this.contentWidth);
+      for (const line of wrapped) {
+        this.ensureSpace(lineHeight + 1);
+        this.doc.text(line, this.marginX, this.y);
+        this.y += lineHeight;
+      }
+    }
+    this.y += opts?.spaceAfter ?? 2.8;
+  }
+
+  public addLabeledParagraph(label: string, text: string, italic = false) {
+    const fontSize = 11;
+    const lineHeight = fontSize * 0.48;
+    const safeLabel = sanitizePdfText(`${label} `);
+    const safeText = sanitizePdfText(text);
+
+    this.ensureSpace(lineHeight + 2);
+    this.doc.setFont('times', 'bold');
+    this.doc.setFontSize(fontSize);
+    const labelWidth = this.doc.getTextWidth(safeLabel);
+
+    this.doc.setFont('times', italic ? 'italic' : 'normal');
+    const firstLineAvail = Math.max(20, this.contentWidth - labelWidth);
+    const firstWrapped = this.doc.splitTextToSize(safeText, firstLineAvail);
+    const firstLine = firstWrapped[0] ?? '';
+
+    this.doc.setFont('times', 'bold');
+    this.doc.setTextColor(...CRIMSON);
+    this.doc.text(safeLabel, this.marginX, this.y);
+
+    this.doc.setFont('times', italic ? 'italic' : 'normal');
+    this.doc.setTextColor(...INK);
+    this.doc.text(firstLine, this.marginX + labelWidth, this.y);
+    this.y += lineHeight;
+
+    const rest = safeText.slice(firstLine.length).trimStart();
+    if (rest) {
+      const restLines = this.doc.splitTextToSize(rest, this.contentWidth);
+      for (const line of restLines) {
+        this.ensureSpace(lineHeight + 1);
+        this.doc.text(line, this.marginX, this.y);
+        this.y += lineHeight;
+      }
+    }
+    this.y += 2.6;
+  }
+
+  public addAntiphonBox(label: string, lines: string[]) {
+    const padX = 4;
+    const padY = 3.5;
+    const fontSize = 10.2;
+    const lineHeight = fontSize * 0.47;
+    const innerWidth = this.contentWidth - padX * 2;
+
+    this.doc.setFont('times', 'normal');
+    this.doc.setFontSize(fontSize);
+
+    const expanded: string[] = [];
+    for (const raw of lines) {
+      const clean = sanitizePdfText(raw);
+      expanded.push(...this.doc.splitTextToSize(clean, innerWidth));
+    }
+
+    const boxHeight = padY * 2 + lineHeight + expanded.length * lineHeight;
+    this.ensureSpace(boxHeight + 4);
+
+    this.doc.setFillColor(...CREAM_BG);
+    this.doc.setDrawColor(...RULE);
+    this.doc.setLineWidth(0.25);
+    this.doc.rect(this.marginX, this.y, this.contentWidth, boxHeight, 'FD');
+
+    let cy = this.y + padY + 3.2;
+    this.doc.setFont('helvetica', 'bold');
+    this.doc.setFontSize(8.2);
+    this.doc.setTextColor(...CRIMSON);
+    this.doc.text(sanitizePdfText(label.toUpperCase()), this.marginX + padX, cy);
+    cy += lineHeight;
+
+    this.doc.setFont('times', 'normal');
+    this.doc.setFontSize(fontSize);
+    this.doc.setTextColor(...INK);
+    for (const line of expanded) {
+      this.doc.text(line, this.marginX + padX, cy);
+      cy += lineHeight;
+    }
+
+    this.y += boxHeight + 4;
+  }
+
+  public finalize(): jsPDF {
+    const totalPages = this.doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      this.doc.setPage(p);
+      this.doc.setDrawColor(...RULE);
+      this.doc.setLineWidth(0.2);
+      this.doc.line(
+        this.marginX,
+        this.pageHeight - 14,
+        this.marginX + this.contentWidth,
+        this.pageHeight - 14
+      );
+      this.doc.setFont('helvetica', 'normal');
+      this.doc.setFontSize(7.8);
+      this.doc.setTextColor(...MUTED);
+      this.doc.text(sanitizePdfText(this.footerLabel), this.marginX, this.pageHeight - 9.5);
+      this.doc.text(
+        `Página ${p} de ${totalPages}`,
+        this.marginX + this.contentWidth,
+        this.pageHeight - 9.5,
+        { align: 'right' }
+      );
+    }
+    return this.doc;
+  }
+}
+
+export function buildRitualPdf(detail: RitualDetail): jsPDF {
+  const pdf = new RitualPdfWriter(`Verbum Daily · Rituale Romanum · ${detail.sourceName}`);
+  pdf.addHeader(
+    `Verbum Daily · Rituale Romanum · ${detail.category}`,
+    detail.title,
+    `Edición tomada de ${detail.sourceName}`,
+    detail.url
+  );
+
+  for (const section of detail.sections) {
+    if (section.rubricHeading) {
+      pdf.addRubricHeading(section.rubricHeading);
+    }
+    for (const para of section.paragraphs) {
+      const match = /^(\d{1,3}\.|[a-z]\)|V\/\.|R\/\.)\s*(.*)$/i.exec(para);
+      if (match) {
+        pdf.addLabeledParagraph(match[1], match[2]);
+      } else {
+        pdf.addParagraph(para);
+      }
+    }
+  }
+
+  return pdf.finalize();
+}
+
+export function buildRitualPdfBlob(detail: RitualDetail): Blob {
+  return buildRitualPdf(detail).output('blob');
+}
+
+export function buildLiturgyHourPdf(
+  day: LiturgicalDayInfo,
+  rankLabel: string,
+  hourPrep: HourPreparation,
+  customPreces: string[],
+  customNotes: string
+): jsPDF {
+  const pdf = new RitualPdfWriter(`Verbum Daily · Liturgia de las Horas · ${day.formattedDate}`);
+  pdf.addHeader(
+    `Verbum Daily · Liturgia de las Horas · ${day.formattedDate}`,
+    `${hourPrep.hourLabel} — ${day.celebrationTitle}`,
+    `${rankLabel} · Semana ${day.psalterWeek} del Salterio · Color ${day.color}`
+  );
+
+  pdf.addRubricHeading('Invocación Inicial');
+  pdf.addParagraph(hourPrep.openingVerse);
+
+  if (hourPrep.invitatory) {
+    pdf.addRubricHeading(`Invitatorio — ${hourPrep.invitatory.psalmTitle}`);
+    pdf.addAntiphonBox('Antífona', [hourPrep.invitatory.antiphon]);
+    for (const stanza of hourPrep.invitatory.stanzas) {
+      pdf.addParagraph(stanza, { spaceAfter: 3 });
+    }
+    pdf.addParagraph(`Antífona: ${hourPrep.invitatory.antiphon}`, { italic: true, muted: true });
+  }
+
+  pdf.addRubricHeading(`Himno — ${hourPrep.hymn.title}`);
+  for (const stanza of hourPrep.hymn.stanzas) {
+    pdf.addParagraph(stanza, { italic: true, spaceAfter: 3 });
+  }
+
+  pdf.addRubricHeading('Salmodia y Antífonas');
+  hourPrep.psalms.forEach((psalm, idx) => {
+    pdf.addSubHeading(`${idx + 1}. ${psalm.reference} — ${psalm.title} (${psalm.tone})`);
+    pdf.addAntiphonBox(`Antífona ${idx + 1}`, [psalm.antiphon]);
+    for (const stanza of psalm.stanzas) {
+      pdf.addParagraph(stanza, { spaceAfter: 2.8 });
+    }
+    pdf.addParagraph(psalm.doxology, { italic: true, muted: true, fontSize: 10.2 });
+    pdf.addParagraph(`Antífona: ${psalm.antiphon}`, { italic: true, muted: true, fontSize: 10.2 });
+  });
+
+  pdf.addRubricHeading(`${hourPrep.shortReading.label} (${hourPrep.shortReading.citation})`);
+  for (const para of hourPrep.shortReading.paragraphs) {
+    pdf.addParagraph(para);
+  }
+  pdf.addAntiphonBox('Responsorio', hourPrep.shortReading.responsory);
+
+  if (hourPrep.patristicReading) {
+    pdf.addRubricHeading(`Segunda Lectura — ${hourPrep.patristicReading.title}`);
+    pdf.addParagraph(`${hourPrep.patristicReading.author} · ${hourPrep.patristicReading.work}`, {
+      italic: true,
+      muted: true,
+      fontSize: 10,
+    });
+    for (const para of hourPrep.patristicReading.paragraphs) {
+      pdf.addParagraph(para);
+    }
+    pdf.addAntiphonBox('Responsorio', hourPrep.patristicReading.responsory);
+  }
+
+  if (hourPrep.teDeum) {
+    pdf.addRubricHeading(`Himno — ${hourPrep.teDeum.title}`);
+    for (const stanza of hourPrep.teDeum.stanzas) {
+      pdf.addParagraph(stanza, { spaceAfter: 2.8 });
+    }
+  }
+
+  if (hourPrep.canticle) {
+    pdf.addRubricHeading(`${hourPrep.canticle.name} (${hourPrep.canticle.reference})`);
+    pdf.addAntiphonBox('Antífona propia', [hourPrep.canticle.antiphon]);
+    for (const stanza of hourPrep.canticle.stanzas) {
+      pdf.addParagraph(stanza, { spaceAfter: 2.8 });
+    }
+    pdf.addParagraph(hourPrep.canticle.doxology, { italic: true, muted: true, fontSize: 10.2 });
+    pdf.addParagraph(`Antífona: ${hourPrep.canticle.antiphon}`, {
+      italic: true,
+      muted: true,
+      fontSize: 10.2,
+    });
+  }
+
+  pdf.addRubricHeading('Preces Comunitarias');
+  pdf.addParagraph(hourPrep.preces.intro);
+  pdf.addLabeledParagraph('R/.', hourPrep.preces.response, true);
+  customPreces.forEach((prex, idx) => {
+    pdf.addLabeledParagraph(`${String(idx + 1).padStart(2, '0')}.`, prex);
+  });
+
+  if (hourPrep.lordsPrayer) {
+    pdf.addSubHeading('Padre Nuestro');
+    for (const line of hourPrep.lordsPrayer) {
+      pdf.addParagraph(line, { spaceAfter: 1.5 });
+    }
+  }
+
+  pdf.addRubricHeading('Oración Conclusiva (Eucología CEM)');
+  pdf.addParagraph(hourPrep.concludingPrayer);
+
+  if (hourPrep.marianAntiphon) {
+    pdf.addRubricHeading(`Antífona Mariana — ${hourPrep.marianAntiphon.title}`);
+    pdf.addParagraph(hourPrep.marianAntiphon.text, { italic: true });
+  }
+
+  if (customNotes.trim()) {
+    pdf.addRubricHeading('Notas Pastorales');
+    pdf.addParagraph(customNotes.trim());
+  }
+
+  return pdf.finalize();
+}
+
+export function buildLiturgyHourPdfBlob(
+  day: LiturgicalDayInfo,
+  rankLabel: string,
+  hourPrep: HourPreparation,
+  customPreces: string[],
+  customNotes: string
+): Blob {
+  return buildLiturgyHourPdf(day, rankLabel, hourPrep, customPreces, customNotes).output('blob');
+}
+
+export function buildRitualOriginalPdfProxyUrl(pdfUrl: string, title?: string): string {
+  const params = new URLSearchParams({ url: pdfUrl });
+  if (title) {
+    params.set('filename', sanitizeFilenameSlug(title));
+  }
+  return `/api/rituales/pdf?${params.toString()}`;
+}
+
+export function triggerBlobDownload(filename: string, blob: Blob): boolean {
+  try {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const RITUAL_CSS = `
@@ -270,20 +713,6 @@ export function triggerFileDownload(
   content: string,
   mimeType = 'text/html;charset=utf-8'
 ): boolean {
-  try {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.rel = 'noopener';
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    return true;
-  } catch {
-    return false;
-  }
+  const blob = new Blob([content], { type: mimeType });
+  return triggerBlobDownload(filename, blob);
 }

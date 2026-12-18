@@ -310,8 +310,14 @@ export interface RitualSectionBlock {
   paragraphs: string[];
 }
 
+export interface RitualPdfAttachment {
+  title: string;
+  url: string;
+}
+
 export interface RitualDetail extends RitualSummary {
   imageUrl?: string;
   sections: RitualSectionBlock[];
+  pdfAttachments?: RitualPdfAttachment[];
 }
 

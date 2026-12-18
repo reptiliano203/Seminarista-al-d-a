@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Check, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
-import type { RitualCategory, RitualDetail, RitualSummary } from '../types/liturgy';
+import { ArrowLeft, BookOpen, Check, Copy, Download, ExternalLink, FileText, RefreshCw } from 'lucide-react';
+import type { RitualCategory, RitualDetail, RitualPdfAttachment, RitualSummary } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
 import {
-  buildRitualDownloadHtml,
+  buildRitualOriginalPdfProxyUrl,
+  buildRitualPdfBlob,
   sanitizeFilenameSlug,
-  triggerFileDownload,
+  triggerBlobDownload,
 } from '../lib/downloadHelper';
 
 interface RitualesSectionProps {
@@ -45,14 +46,73 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<RitualCategory>('Todos');
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingAttachmentUrl, setDownloadingAttachmentUrl] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  const handleDownloadRitual = () => {
+  const downloadOriginalPdf = async (
+    attachment: RitualPdfAttachment,
+    fallbackTitle?: string
+  ): Promise<boolean> => {
+    const filenameSlug = sanitizeFilenameSlug(fallbackTitle || attachment.title);
+    const proxyUrl = buildRitualOriginalPdfProxyUrl(attachment.url, filenameSlug);
+    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(18000) });
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    if (blob.size < 100) return false;
+    return triggerBlobDownload(`${filenameSlug}.pdf`, blob);
+  };
+
+  const handleDownloadAttachment = async (attachment: RitualPdfAttachment) => {
+    setDownloadError(null);
+    setDownloadingAttachmentUrl(attachment.url);
+    try {
+      const ok = await downloadOriginalPdf(attachment);
+      if (!ok) {
+        setDownloadError(
+          `No se pudo descargar "${attachment.title}" desde liturgiapapal.org. Intenta nuevamente o ábrelo en la página original.`
+        );
+      }
+    } catch {
+      setDownloadError(
+        `Tiempo de espera agotado al descargar "${attachment.title}" desde liturgiapapal.org.`
+      );
+    } finally {
+      setDownloadingAttachmentUrl(null);
+    }
+  };
+
+  const handleDownloadRitual = async () => {
     if (!activeDetail) return;
-    const html = buildRitualDownloadHtml(activeDetail);
-    const filename = `${sanitizeFilenameSlug(activeDetail.title)}.html`;
-    if (triggerFileDownload(filename, html)) {
-      setDownloaded(true);
-      setTimeout(() => setDownloaded(false), 1800);
+    setDownloadError(null);
+    setDownloadingPdf(true);
+
+    try {
+      const attachments = activeDetail.pdfAttachments ?? [];
+
+      // If liturgiapapal.org provides a single original PDF for this ritual, download it directly.
+      if (attachments.length === 1) {
+        try {
+          const ok = await downloadOriginalPdf(attachments[0], activeDetail.title);
+          if (ok) {
+            setDownloaded(true);
+            setTimeout(() => setDownloaded(false), 1800);
+            return;
+          }
+        } catch {
+          // Fall through cleanly to PDF generated from original page content
+        }
+      }
+
+      // Otherwise generate a complete Rituale Romanum PDF directly from the original page content.
+      const pdfBlob = buildRitualPdfBlob(activeDetail);
+      const filename = `${sanitizeFilenameSlug(activeDetail.title)}.pdf`;
+      if (triggerBlobDownload(filename, pdfBlob)) {
+        setDownloaded(true);
+        setTimeout(() => setDownloaded(false), 1800);
+      }
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -262,17 +322,23 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
                     <button
                       type="button"
                       onClick={handleDownloadRitual}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
+                      disabled={downloadingPdf}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
                     >
                       {downloaded ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
-                          <span>Descargado</span>
+                          <span>PDF descargado</span>
+                        </>
+                      ) : downloadingPdf ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 text-[#9E1C20] animate-spin" />
+                          <span>Preparando PDF...</span>
                         </>
                       ) : (
                         <>
                           <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
-                          <span>Descargar</span>
+                          <span>Descargar PDF</span>
                         </>
                       )}
                     </button>
@@ -290,7 +356,13 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
 
                 {detailLoading && (
                   <p className="mt-3 text-xs italic text-[#9E1C20]">
-                    Descargando texto completo y rúbricas desde liturgiapapal.org...
+                    Sincronizando texto completo y PDFs originales desde liturgiapapal.org...
+                  </p>
+                )}
+
+                {downloadError && (
+                  <p role="alert" className="mt-3 text-xs text-[#9E1C20]">
+                    {downloadError}
                   </p>
                 )}
 
@@ -303,6 +375,50 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
                 <h2 className="mt-5 font-serif text-3xl sm:text-4xl font-semibold text-[#1C1815] leading-tight">
                   {activeDetail.title}
                 </h2>
+
+                {activeDetail.pdfAttachments && activeDetail.pdfAttachments.length > 0 && (
+                  <div className="mt-6 bg-[#F3EEE3] border border-[#DFD5C3] border-l-4 border-l-[#9E1C20] rounded-sm p-5 no-print">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[#DFD5C3]">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#9E1C20]" />
+                        <h3 className="font-serif text-lg font-semibold text-[#1C1815]">
+                          PDFs originales de Liturgia Papal ({activeDetail.pdfAttachments.length})
+                        </h3>
+                      </div>
+                      <span className="text-xs text-[#5A5046]">
+                        Descarga directa desde liturgiapapal.org
+                      </span>
+                    </div>
+                    <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                      {activeDetail.pdfAttachments.map((att) => {
+                        const isBusy = downloadingAttachmentUrl === att.url;
+                        return (
+                          <li
+                            key={att.url}
+                            className="flex items-center justify-between gap-3 bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm px-3.5 py-2.5"
+                          >
+                            <span className="text-xs font-medium text-[#1C1815] leading-snug line-clamp-2">
+                              {att.title}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadAttachment(att)}
+                              disabled={isBusy}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#9E1C20] hover:bg-[#F3EEE3] border border-[#D4C7B2] rounded-sm cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                            >
+                              {isBusy ? (
+                                <RefreshCw className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Download className="w-3 h-3" />
+                              )}
+                              <span>{isBusy ? 'Bajando...' : 'PDF'}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
 
                 {activeDetail.imageUrl && (
                   <figure className="mt-6 overflow-hidden border border-[#DFD5C3] bg-[#F3EEE3] rounded-sm max-w-xl">

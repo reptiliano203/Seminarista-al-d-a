@@ -18,9 +18,9 @@ import type {
 } from '../types/liturgy';
 import { OFFICIAL_LITURGY_SOURCES } from '../lib/liturgyEngine';
 import {
-  buildLiturgyHourDownloadHtml,
+  buildLiturgyHourPdfBlob,
   sanitizeFilenameSlug,
-  triggerFileDownload,
+  triggerBlobDownload,
 } from '../lib/downloadHelper';
 
 interface LiturgyHoursWorkbenchProps {
@@ -78,15 +78,15 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
   const [downloaded, setDownloaded] = useState(false);
 
   const handleDownloadHour = () => {
-    const html = buildLiturgyHourDownloadHtml(
+    const pdfBlob = buildLiturgyHourPdfBlob(
       day,
       RANK_LABELS[rank],
       hourPrep,
       customPreces,
       customNotes
     );
-    const filename = `${sanitizeFilenameSlug(`${hourPrep.hourLabel}-${day.date}`)}.html`;
-    if (triggerFileDownload(filename, html)) {
+    const filename = `${sanitizeFilenameSlug(`${hourPrep.hourLabel}-${day.date}`)}.pdf`;
+    if (triggerBlobDownload(filename, pdfBlob)) {
       setDownloaded(true);
       setTimeout(() => setDownloaded(false), 1800);
     }
@@ -187,12 +187,12 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
                   {downloaded ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
-                      <span>Descargado</span>
+                      <span>PDF descargado</span>
                     </>
                   ) : (
                     <>
                       <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
-                      <span>Descargar</span>
+                      <span>Descargar PDF</span>
                     </>
                   )}
                 </button>

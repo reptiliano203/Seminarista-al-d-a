@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isSafeLiturgiaPapalPdfUrl,
   isSafeLiturgiaPapalUrl,
   parseLiturgiaPapalCategoryList,
   parseLiturgiaPapalRitualArticle,
@@ -82,4 +83,46 @@ test('parseLiturgiaPapalRitualArticle strips trailing jsd-showcase related cards
   assert.equal(detail.title, 'La Confirmación');
   assert.equal(detail.sections.length, 1);
   assert.equal(detail.sections[0].rubricHeading, undefined);
+});
+
+test('isSafeLiturgiaPapalPdfUrl and parseLiturgiaPapalRitualArticle extract only article body PDFs', () => {
+  assert.equal(
+    isSafeLiturgiaPapalPdfUrl('http://liturgiapapal.org/attachments/article/668/Directorio.pdf'),
+    'https://liturgiapapal.org/attachments/article/668/Directorio.pdf'
+  );
+  assert.equal(isSafeLiturgiaPapalPdfUrl('https://evil.example.com/a.pdf'), undefined);
+  assert.equal(isSafeLiturgiaPapalPdfUrl('https://liturgiapapal.org/index.php/foo.html'), undefined);
+
+  const html = `
+    <html>
+      <head><title>Ritual del Matrimonio</title></head>
+      <body>
+        <div class="com-content-article__body">
+          <p><a href="/attachments/article/1031/Praenotanda.pdf">Introducci&oacute;n general</a></p>
+          <p><a href="/attachments/article/1031/En%20Misa.pdf">Cap&iacute;tulo I. En la Misa</a></p>
+          <p><a href="https://evil.example.com/mal.pdf">No permitido</a></p>
+          <div class="jsd-showcase">
+            <a href="https://liturgiapapal.org/attachments/article/1076/Indulgencias.pdf">Footer PDF</a>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+  const detail = parseLiturgiaPapalRitualArticle(
+    html,
+    'https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/1032-ritual-del-matrimonio.html',
+    'Libros y Rituales'
+  );
+  assert.ok(detail);
+  assert.equal(detail.pdfAttachments?.length, 2);
+  assert.deepEqual(detail.pdfAttachments, [
+    {
+      title: 'Introducción general',
+      url: 'https://liturgiapapal.org/attachments/article/1031/Praenotanda.pdf',
+    },
+    {
+      title: 'Capítulo I. En la Misa',
+      url: 'https://liturgiapapal.org/attachments/article/1031/En%20Misa.pdf',
+    },
+  ]);
 });

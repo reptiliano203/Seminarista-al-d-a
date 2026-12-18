@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLiturgyHourDownloadHtml,
+  buildLiturgyHourPdf,
   buildRitualDownloadHtml,
+  buildRitualOriginalPdfProxyUrl,
+  buildRitualPdf,
   escapeHtml,
   sanitizeFilenameSlug,
+  sanitizePdfText,
 } from './downloadHelper';
 import { buildDailyLiturgyBundle, buildEuchologyForDay, buildHourPreparation } from './liturgyEngine';
 
@@ -54,4 +58,49 @@ test('buildLiturgyHourDownloadHtml outputs complete canonical hour content and c
   assert.match(html, /Salmodia y Antífonas/);
   assert.match(html, /Por la Iglesia universal\./);
   assert.match(html, /Recordar oración por las vocaciones\./);
+});
+
+test('sanitizePdfText preserves Spanish characters and normalizes unsupported punctuation', () => {
+  assert.equal(
+    sanitizePdfText('«Oración» del Niño — “Amén”…'),
+    '«Oración» del Niño — "Amén"...'
+  );
+});
+
+test('buildRitualPdf and buildLiturgyHourPdf generate valid binary PDFs with %PDF- magic header', () => {
+  const ritualPdf = buildRitualPdf({
+    id: 'test-pdf',
+    title: 'Ritual del Matrimonio',
+    category: 'Libros y Rituales',
+    url: 'https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/1032-ritual-del-matrimonio.html',
+    sourceName: 'Liturgia Papal (liturgiapapal.org)',
+    sections: [
+      {
+        rubricHeading: 'Rito del consentimiento',
+        paragraphs: ['1. El sacerdote interroga a los contrayentes.', 'V/. Oremos.'],
+      },
+    ],
+  });
+  const ritualBytes = Buffer.from(ritualPdf.output('arraybuffer'));
+  assert.equal(ritualBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.ok(ritualBytes.length > 1000);
+
+  const bundle = buildDailyLiturgyBundle('2026-12-18');
+  const euchology = buildEuchologyForDay(bundle.day, 'feria');
+  const hourPrep = buildHourPreparation(bundle.day, 'laudes', 'feria', euchology);
+  const hourPdf = buildLiturgyHourPdf(bundle.day, 'Feria', hourPrep, ['Por los obispos.'], 'Nota pastoral.');
+  const hourBytes = Buffer.from(hourPdf.output('arraybuffer'));
+  assert.equal(hourBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.ok(hourBytes.length > 2000);
+});
+
+test('buildRitualOriginalPdfProxyUrl creates safe relative proxy URL', () => {
+  const proxyUrl = buildRitualOriginalPdfProxyUrl(
+    'https://liturgiapapal.org/attachments/article/1031/Praenotanda.pdf',
+    'Ritual del Matrimonio — Introducción'
+  );
+  assert.equal(
+    proxyUrl,
+    '/api/rituales/pdf?url=https%3A%2F%2Fliturgiapapal.org%2Fattachments%2Farticle%2F1031%2FPraenotanda.pdf&filename=ritual-del-matrimonio-introduccion'
+  );
 });

@@ -28,6 +28,7 @@ import {
   summaryToBullets,
 } from '../src/lib/newsParser.ts';
 import {
+  isSafeLiturgiaPapalPdfUrl,
   isSafeLiturgiaPapalUrl,
   parseLiturgiaPapalCategoryList,
   parseLiturgiaPapalRitualArticle,
@@ -1985,7 +1986,7 @@ export function createApiApp(): Express {
         return;
       }
 
-      const page = await fetchSafePageHtml(safeUrl, 6500);
+      const page = await fetchSafePageHtml(safeUrl, 8000);
       if (page.ok) {
         const detail = parseLiturgiaPapalRitualArticle(page.html, safeUrl, category);
         if (detail) {
@@ -2020,6 +2021,96 @@ export function createApiApp(): Express {
         return;
       }
       res.status(502).json({ error: 'Error al leer el ritual desde liturgiapapal.org.' });
+    }
+  });
+
+  // Safe SSRF-validated download proxy for original PDF attachments hosted on liturgiapapal.org
+  router.get('/rituales/pdf', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const safePdfUrl = isSafeLiturgiaPapalPdfUrl(rawUrl);
+    if (!safePdfUrl) {
+      res.status(400).json({ error: 'URL de PDF inválida o fuera de liturgiapapal.org.' });
+      return;
+    }
+
+    const requestedName =
+      typeof req.query.filename === 'string' ? req.query.filename.trim() : '';
+    const fallbackName = (() => {
+      try {
+        const seg = new URL(safePdfUrl).pathname.split('/').pop() || 'ritual-liturgia-papal.pdf';
+        return decodeURIComponent(seg);
+      } catch {
+        return 'ritual-liturgia-papal.pdf';
+      }
+    })();
+
+    const cleanFileName =
+      (requestedName || fallbackName)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\.pdf$/i, '')
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || 'ritual-liturgia-papal';
+
+    try {
+      const headers = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'application/pdf,*/*;q=0.8',
+      };
+
+      let targetUrl = safePdfUrl;
+      let upstream = await fetch(targetUrl, {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      });
+
+      // Follow at most one verified redirect inside liturgiapapal.org
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        const resolvedLoc = loc ? new URL(loc, targetUrl).toString() : undefined;
+        const safeRedirect = isSafeLiturgiaPapalPdfUrl(resolvedLoc);
+        if (!safeRedirect) {
+          res.status(502).json({ error: 'Redirección no permitida para el PDF original.' });
+          return;
+        }
+        targetUrl = safeRedirect;
+        upstream = await fetch(targetUrl, {
+          headers,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(15000),
+        });
+      }
+
+      if (!upstream.ok) {
+        res.status(502).json({
+          error: 'No se pudo obtener el PDF original desde liturgiapapal.org.',
+        });
+        return;
+      }
+
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      const hasPdfMagic = buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+
+      if (!hasPdfMagic && !contentType.includes('application/pdf')) {
+        res.status(502).json({
+          error: 'El archivo remoto no es un documento PDF válido.',
+        });
+        return;
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}.pdf"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(buffer);
+    } catch {
+      res.status(502).json({
+        error: 'Tiempo de espera agotado al descargar el PDF original de liturgiapapal.org.',
+      });
     }
   });
 
