@@ -126,6 +126,211 @@ function stripHtmlTags(raw: string | undefined): string {
   return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const MAX_HTML_BYTES = 2_500_000;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_SINGLE_PDF_BYTES = 25 * 1024 * 1024;
+const MAX_BUNDLE_PDF_BYTES = 35 * 1024 * 1024;
+const MAX_RITUAL_DETAIL_CACHE = 80;
+
+function safeString(val: unknown, maxLen: number): string {
+  if (typeof val !== 'string') return '';
+  return val.trim().slice(0, maxLen);
+}
+
+interface ParsedIsoDate {
+  iso: string;
+  yyyy: number;
+  mm: number;
+  dd: number;
+  yyyyStr: string;
+  mmStr: string;
+  ddStr: string;
+}
+
+function parseValidIsoDate(val: unknown): ParsedIsoDate | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return null;
+  const yyyy = Number(match[1]);
+  const mm = Number(match[2]);
+  const dd = Number(match[3]);
+  if (yyyy < 1970 || yyyy > 2100 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  const check = new Date(Date.UTC(yyyy, mm - 1, dd));
+  if (
+    check.getUTCFullYear() !== yyyy ||
+    check.getUTCMonth() + 1 !== mm ||
+    check.getUTCDate() !== dd
+  ) {
+    return null;
+  }
+  return {
+    iso: trimmed,
+    yyyy,
+    mm,
+    dd,
+    yyyyStr: match[1],
+    mmStr: match[2],
+    ddStr: match[3],
+  };
+}
+
+function isBlockedHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !lower ||
+    lower === 'localhost' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal') ||
+    lower.endsWith('.localhost')
+  ) {
+    return true;
+  }
+  // IPv6 loopback, link-local, unique-local, mapped IPv4
+  if (
+    lower === '::1' ||
+    lower === '::' ||
+    lower.startsWith('fc') ||
+    lower.startsWith('fd') ||
+    lower.startsWith('fe80:') ||
+    lower.startsWith('::ffff:')
+  ) {
+    return true;
+  }
+  // IPv4 private / loopback / link-local / metadata / unspecified ranges
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(lower);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+  }
+  return false;
+}
+
+function toSafePublicUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (isBlockedHostname(parsed.hostname)) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function sanitizePdfFilename(raw: string | undefined, fallback: string): string {
+  return (
+    (raw || fallback)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\.pdf$/i, '')
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || fallback
+  );
+}
+
+async function readLimitedBuffer(resp: Response, maxBytes: number): Promise<Buffer | null> {
+  const lenHeader = Number(resp.headers.get('content-length') || '0');
+  if (Number.isFinite(lenHeader) && lenHeader > maxBytes) {
+    return null;
+  }
+  const ab = await resp.arrayBuffer();
+  if (ab.byteLength > maxBytes) {
+    return null;
+  }
+  return Buffer.from(ab);
+}
+
+function boundedCacheSet<K, V>(map: Map<K, V>, key: K, value: V, maxEntries: number): void {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, value);
+}
+
+async function fetchSafeLiturgiaPapalPdfBuffer(
+  safePdfUrl: string,
+  maxBytes: number,
+  timeoutMs: number
+): Promise<{ ok: true; buffer: Buffer } | { ok: false; reason: 'invalid' | 'redirect' | 'too_large' | 'upstream' }> {
+  const headers = {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    Accept: 'application/pdf,*/*;q=0.8',
+  };
+
+  let targetUrl = safePdfUrl;
+  let upstream: Response | null = null;
+
+  for (let hop = 0; hop <= 2; hop++) {
+    upstream = await fetch(targetUrl, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (upstream.status >= 300 && upstream.status < 400) {
+      if (hop === 2) return { ok: false, reason: 'redirect' };
+      const loc = upstream.headers.get('location');
+      if (!loc) return { ok: false, reason: 'redirect' };
+      let resolved: string;
+      try {
+        resolved = new URL(loc, targetUrl).toString();
+      } catch {
+        return { ok: false, reason: 'redirect' };
+      }
+      const nextSafe = isSafeLiturgiaPapalPdfUrl(resolved);
+      if (!nextSafe) return { ok: false, reason: 'redirect' };
+      targetUrl = nextSafe;
+      continue;
+    }
+    break;
+  }
+
+  if (!upstream || !upstream.ok) {
+    return { ok: false, reason: 'upstream' };
+  }
+
+  const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+  const buffer = await readLimitedBuffer(upstream, maxBytes);
+  if (!buffer) {
+    return { ok: false, reason: 'too_large' };
+  }
+
+  const hasPdfMagic = buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  if (!hasPdfMagic && !contentType.includes('application/pdf')) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  return { ok: true, buffer };
+}
+
 interface RawMuseumArtwork {
   id: string;
   imageUrl: string;
@@ -595,18 +800,40 @@ async function fetchSafePageHtml(
   url: string,
   timeoutMs = 5500
 ): Promise<{ ok: boolean; finalUrl: string; html: string }> {
+  let targetUrl = toSafePublicUrl(url);
+  if (!targetUrl) return { ok: false, finalUrl: url, html: '' };
+
   try {
-    const resp = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!resp.ok) return { ok: false, finalUrl: url, html: '' };
-    return { ok: true, finalUrl: resp.url || url, html: await resp.text() };
+    const headers = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+    };
+
+    let resp: Response | null = null;
+    for (let hop = 0; hop <= 2; hop++) {
+      resp = await fetch(targetUrl, {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        if (hop === 2) return { ok: false, finalUrl: targetUrl, html: '' };
+        const loc = resp.headers.get('location');
+        if (!loc) return { ok: false, finalUrl: targetUrl, html: '' };
+        const nextUrl = toSafePublicUrl(new URL(loc, targetUrl).toString());
+        if (!nextUrl) return { ok: false, finalUrl: targetUrl, html: '' };
+        targetUrl = nextUrl;
+        continue;
+      }
+      break;
+    }
+
+    if (!resp || !resp.ok) return { ok: false, finalUrl: targetUrl, html: '' };
+    const buf = await readLimitedBuffer(resp, MAX_HTML_BYTES);
+    if (!buf) return { ok: false, finalUrl: targetUrl, html: '' };
+    return { ok: true, finalUrl: targetUrl, html: buf.toString('utf8') };
   } catch {
     return { ok: false, finalUrl: url, html: '' };
   }
@@ -638,7 +865,15 @@ function translateCommonMuseumTermsToSpanish(text: string): string {
 
 export function createApiApp(): Express {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '512kb' }));
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
 
   let newsCache: {
     expiresAt: number;
@@ -648,7 +883,7 @@ export function createApiApp(): Express {
   const router = express.Router();
 
   router.get('/health', (_req, res) => {
-    res.json({ ok: true, hasGeminiKey: Boolean(getAiClient()) });
+    res.json({ ok: true, status: 'ok', hasGeminiKey: Boolean(getAiClient()) });
   });
 
   // Grounded live daily liturgy & CEM euchology inquiry
@@ -662,25 +897,36 @@ export function createApiApp(): Express {
       return;
     }
 
-    const { date, celebrationTitle, hour, season } = req.body ?? {};
-    if (!date || typeof date !== 'string') {
-      res.status(400).json({ error: 'Debes indicar la fecha litúrgica.' });
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    if (!parsedDate) {
+      res.status(400).json({ error: 'Debes indicar una fecha litúrgica válida (YYYY-MM-DD).' });
       return;
     }
+    const celebrationTitle = safeString(req.body?.celebrationTitle, 200);
+    const hour = safeString(req.body?.hour, 40) || 'Laudes';
+    const season = safeString(req.body?.season, 80);
 
     try {
       const prompt = [
-        `Consulta fuentes católicas oficiales en español para la fecha ${date} (${celebrationTitle || ''}, tiempo: ${season || ''}).`,
-        `Revisa especialmente el calendario litúrgico de la Conferencia del Episcopado Mexicano (CEM), las lecturas del día (vaticannews.va, dominicos.org, arquidiocesisgdl.org) y la Liturgia de las Horas (${hour || 'Laudes'}).`,
+        `Consulta fuentes católicas oficiales en español para la fecha ${parsedDate.iso} (${celebrationTitle}, tiempo: ${season}).`,
+        `Revisa especialmente el calendario litúrgico de la Conferencia del Episcopado Mexicano (CEM), las lecturas del día (vaticannews.va, dominicos.org, arquidiocesisgdl.org) y la Liturgia de las Horas (${hour}).`,
         `Entrega un resumen pastoral estructurado en español (sin reproducir libros litúrgicos completos protegidos, solo citas bíblicas exactas, síntesis temática, sugerencia de eucología CEM, antífona clave y 2 jaculatorias inspiradas en la oración del día).`,
       ].join(' ');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: prompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-4-hydrogen',
+          input: prompt,
+          tools: [{ type: 'google_search' }],
+          store: false,
+        }),
+        18000
+      );
+
+      if (!interaction) {
+        res.status(504).json({ error: 'Tiempo de espera agotado al consultar fuentes litúrgicas.' });
+        return;
+      }
 
       const sources = extractUrlCitations(
         interaction as Parameters<typeof extractUrlCitations>[0]
@@ -691,20 +937,20 @@ export function createApiApp(): Express {
         sources,
       });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al consultar la liturgia con Gemini.';
-      res.status(502).json({ error: message });
+      console.error('[api/liturgy/ground]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar la liturgia con fuentes en vivo.' });
     }
   });
 
   // Live Liturgia de las Horas synchronization from selected source (GitHub first, Blogspot, USCCB)
   router.post('/liturgy/source-live', async (req, res) => {
-    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
-    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
-    if (!dateMatch) {
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    if (!parsedDate) {
       res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
       return;
     }
+    const rawDate = parsedDate.iso;
+    const dateMatch = [parsedDate.iso, parsedDate.yyyyStr, parsedDate.mmStr, parsedDate.ddStr];
 
     const rawHour = req.body?.hour;
     const hour: CanonicalHour =
@@ -720,8 +966,8 @@ export function createApiApp(): Express {
     const sourceId: LiturgySourceId =
       rawSourceId === 'oracion_horas' || rawSourceId === 'usccb' ? rawSourceId : 'github';
 
-    const ddNum = Number(dateMatch[3]);
-    const mmNum = Number(dateMatch[2]);
+    const ddNum = parsedDate.dd;
+    const mmNum = parsedDate.mm;
     const MONTHS_ES = [
       'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
       'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
@@ -849,12 +1095,12 @@ export function createApiApp(): Express {
 
   // Real live HTML synchronization for daily readings from selected Catholic source
   router.post('/readings/live', async (req, res) => {
-    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
-    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
-    if (!dateMatch) {
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    if (!parsedDate) {
       res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
       return;
     }
+    const rawDate = parsedDate.iso;
 
     const rawSourceId = req.body?.sourceId;
     const sourceId: ReadingsSourceId =
@@ -862,11 +1108,11 @@ export function createApiApp(): Express {
         ? rawSourceId
         : 'vatican_news';
 
-    const yyyy = dateMatch[1];
-    const mm = dateMatch[2];
-    const dd = dateMatch[3];
-    const monthNum = Number(mm);
-    const dayNum = Number(dd);
+    const yyyy = parsedDate.yyyyStr;
+    const mm = parsedDate.mmStr;
+    const dd = parsedDate.ddStr;
+    const monthNum = parsedDate.mm;
+    const dayNum = parsedDate.dd;
 
     const fetchPage = async (url: string): Promise<{ ok: boolean; finalUrl: string; html: string }> => {
       try {
@@ -1039,25 +1285,38 @@ export function createApiApp(): Express {
       return;
     }
 
-    const { date, sourceName, sourceUrl, celebrationTitle, readingCitations } = req.body ?? {};
-    if (!date || !sourceName) {
-      res.status(400).json({ error: 'Debes indicar la fecha y la fuente de lecturas.' });
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    const sourceName = safeString(req.body?.sourceName, 120);
+    const sourceUrl = sanitizeHttpUrl(safeString(req.body?.sourceUrl, 300), '');
+    const celebrationTitle = safeString(req.body?.celebrationTitle, 200);
+    const readingCitations = safeString(req.body?.readingCitations, 300);
+
+    if (!parsedDate || !sourceName) {
+      res.status(400).json({ error: 'Debes indicar una fecha válida y la fuente de lecturas.' });
       return;
     }
 
     try {
       const prompt = [
-        `Consulta la fuente "${sourceName}" (${sourceUrl || ''}) para las lecturas católicas del día ${date} (${celebrationTitle || ''}).`,
-        `Citas de referencia: ${readingCitations || ''}.`,
+        `Consulta la fuente "${sourceName}" (${sourceUrl}) para las lecturas católicas del día ${parsedDate.iso} (${celebrationTitle}).`,
+        `Citas de referencia: ${readingCitations}.`,
         `Entrega en español: 1) Confirmación de las citas bíblicas del día según esa fuente, 2) Breve síntesis exegética y pastoral propia de ${sourceName} (3-4 párrafos claros para un seminarista), 3) Sugerencia breve de eucología según el calendario de la CEM.`,
       ].join(' ');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: prompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-4-hydrogen',
+          input: prompt,
+          tools: [{ type: 'google_search' }],
+          store: false,
+        }),
+        18000
+      );
+
+      if (!interaction) {
+        res.status(504).json({ error: 'Tiempo de espera agotado al consultar la fuente de lecturas.' });
+        return;
+      }
 
       const sources = extractUrlCitations(
         interaction as Parameters<typeof extractUrlCitations>[0]
@@ -1068,9 +1327,8 @@ export function createApiApp(): Express {
         sources,
       });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al consultar la fuente de lecturas.';
-      res.status(502).json({ error: message });
+      console.error('[api/readings/source]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar la fuente de lecturas.' });
     }
   });
 
@@ -1085,10 +1343,14 @@ export function createApiApp(): Express {
       return;
     }
 
-    const { date, celebrationTitle, season, readingCitations, occasion, customContext } =
-      req.body ?? {};
+    const date = safeString(req.body?.date, 20) || 'Hoy';
+    const celebrationTitle = safeString(req.body?.celebrationTitle, 200);
+    const season = safeString(req.body?.season, 80);
+    const readingCitations = safeString(req.body?.readingCitations, 300) || 'Lecturas del día';
+    const occasion = safeString(req.body?.occasion, 200);
+    const customContext = safeString(req.body?.customContext, 500);
 
-    if (!occasion || typeof occasion !== 'string') {
+    if (!occasion) {
       res.status(400).json({ error: 'Indica para qué ocasión será la monición.' });
       return;
     }
@@ -1096,8 +1358,8 @@ export function createApiApp(): Express {
     try {
       const prompt = [
         `Redacta moniciones litúrgicas breves, sobrias y dignas del Rito Romano en español de México para:`,
-        `- Fecha: ${date || 'Hoy'} (${celebrationTitle || ''}, ${season || ''})`,
-        `- Lecturas: ${readingCitations || 'Lecturas del día'}`,
+        `- Fecha: ${date} (${celebrationTitle}, ${season})`,
+        `- Lecturas: ${readingCitations}`,
         `- Ocasión específica: ${occasion}`,
         customContext ? `- Detalles adicionales: ${customContext}` : '',
         `Sigue la Ordenación General del Misal Romano: brevedad, tono pastoral y sin invadir la homilía.`,
@@ -1105,28 +1367,36 @@ export function createApiApp(): Express {
         .filter(Boolean)
         .join('\n');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: prompt,
-        system_instruction:
-          'Eres un maestro de ceremonias y formador litúrgico de seminario en México (CEM). Redactas moniciones claras, breves y orantes.',
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              occasion: { type: 'string' },
-              entrada: { type: 'string' },
-              lecturas: { type: 'string' },
-              evangelio: { type: 'string' },
-              rubricTip: { type: 'string' },
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-4-hydrogen',
+          input: prompt,
+          system_instruction:
+            'Eres un maestro de ceremonias y formador litúrgico de seminario en México (CEM). Redactas moniciones claras, breves y orantes.',
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                occasion: { type: 'string' },
+                entrada: { type: 'string' },
+                lecturas: { type: 'string' },
+                evangelio: { type: 'string' },
+                rubricTip: { type: 'string' },
+              },
+              required: ['occasion', 'entrada', 'lecturas', 'evangelio', 'rubricTip'],
             },
-            required: ['occasion', 'entrada', 'lecturas', 'evangelio', 'rubricTip'],
           },
-        },
-      });
+        }),
+        15000
+      );
+
+      if (!interaction) {
+        res.status(504).json({ error: 'Tiempo de espera agotado al adaptar las moniciones.' });
+        return;
+      }
 
       const parsed = safeParseJson(interaction.output_text);
       if (!parsed) {
@@ -1135,8 +1405,8 @@ export function createApiApp(): Express {
       }
       res.json(parsed);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al adaptar moniciones.';
-      res.status(502).json({ error: message });
+      console.error('[api/moniciones/adapt]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al adaptar moniciones.' });
     }
   });
 
@@ -1151,13 +1421,17 @@ export function createApiApp(): Express {
       return;
     }
 
-    const { date, celebrationTitle, season, readingCitations, readingExcerpts } = req.body ?? {};
+    const date = safeString(req.body?.date, 20);
+    const celebrationTitle = safeString(req.body?.celebrationTitle, 200) || 'del día';
+    const season = safeString(req.body?.season, 80);
+    const readingCitations = safeString(req.body?.readingCitations, 300) || 'lecturas del día';
+    const readingExcerpts = safeString(req.body?.readingExcerpts, 1400);
 
     try {
       const prompt = [
-        `Para la celebración "${celebrationTitle || 'del día'}" (${date || ''}, tiempo: ${season || ''}),`,
-        `citas bíblicas del día: ${readingCitations || 'lecturas del día'}.`,
-        readingExcerpts ? `Extracto de las lecturas proclamadas hoy:\n${String(readingExcerpts).slice(0, 1400)}` : '',
+        `Para la celebración "${celebrationTitle}" (${date}, tiempo: ${season}),`,
+        `citas bíblicas del día: ${readingCitations}.`,
+        readingExcerpts ? `Extracto de las lecturas proclamadas hoy:\n${readingExcerpts}` : '',
         `Redacta 3 reflexiones nuevas y distintas específicamente inspiradas en ESTAS lecturas de hoy para un seminarista:`,
         `1) De un Padre Apostólico (ej. San Ignacio de Antioquía, San Clemente Romano, San Policarpo, Didajé o Carta a Diogneto).`,
         `2) De un Padre o Doctor de la Iglesia (ej. San Agustín, San Juan Crisóstomo, Santo Tomás de Aquino, San León Magno, San Gregorio Magno, San Ambrosio).`,
@@ -1167,69 +1441,70 @@ export function createApiApp(): Express {
         .filter(Boolean)
         .join('\n');
 
-      const interactionPromise = ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: prompt,
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              reflections: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    id: { type: 'string' },
-                    tradition: {
-                      type: 'string',
-                      enum: ['Padres Apostólicos', 'Doctores de la Iglesia', 'Magisterio'],
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: prompt,
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                reflections: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      tradition: {
+                        type: 'string',
+                        enum: ['Padres Apostólicos', 'Doctores de la Iglesia', 'Magisterio'],
+                      },
+                      author: { type: 'string' },
+                      eraOrRole: { type: 'string' },
+                      title: { type: 'string' },
+                      sourceWork: { type: 'string' },
+                      quote: { type: 'string' },
+                      reflection: { type: 'string' },
+                      pastoralApplication: { type: 'string' },
                     },
-                    author: { type: 'string' },
-                    eraOrRole: { type: 'string' },
-                    title: { type: 'string' },
-                    sourceWork: { type: 'string' },
-                    quote: { type: 'string' },
-                    reflection: { type: 'string' },
-                    pastoralApplication: { type: 'string' },
+                    required: [
+                      'id',
+                      'tradition',
+                      'author',
+                      'eraOrRole',
+                      'title',
+                      'sourceWork',
+                      'quote',
+                      'reflection',
+                      'pastoralApplication',
+                    ],
                   },
-                  required: [
-                    'id',
-                    'tradition',
-                    'author',
-                    'eraOrRole',
-                    'title',
-                    'sourceWork',
-                    'quote',
-                    'reflection',
-                    'pastoralApplication',
-                  ],
                 },
               },
+              required: ['reflections'],
             },
-            required: ['reflections'],
           },
-        },
-      });
+        }),
+        14000
+      );
 
-      const interaction = await Promise.race([
-        interactionPromise,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
-      ]);
+      if (!interaction) {
+        res.status(504).json({ error: 'Tiempo de espera agotado al generar reflexiones.' });
+        return;
+      }
 
-      const parsed = interaction
-        ? safeParseJson<{ reflections: unknown[] }>(interaction.output_text)
-        : null;
+      const parsed = safeParseJson<{ reflections: unknown[] }>(interaction.output_text);
       if (!parsed?.reflections) {
         res.status(502).json({ error: 'No se pudo interpretar la reflexión patrística.' });
         return;
       }
       res.json(parsed);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al generar reflexiones.';
-      res.status(502).json({ error: message });
+      console.error('[api/reflections]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al generar reflexiones.' });
     }
   });
 
@@ -1245,14 +1520,14 @@ export function createApiApp(): Express {
     const enrichImagesFromOg = async (items: NewsItem[]): Promise<NewsItem[]> => {
       const needImage = items
         .map((item, idx) => ({ item, idx }))
-        .filter(({ item }) => !item.imagePath)
-        .slice(0, 18);
+        .filter(({ item }) => !item.imagePath && !/news\.google\.com/i.test(item.sourceUrl))
+        .slice(0, 14);
 
       await Promise.all(
         needImage.map(async ({ item, idx }) => {
-          const safeUrl = isSafeHttpUrl(item.sourceUrl);
-          if (!safeUrl || /news\.google\.com/i.test(safeUrl)) return;
-          const page = await fetchSafePageHtml(safeUrl, 3200);
+          const safeUrl = toSafePublicUrl(item.sourceUrl);
+          if (!safeUrl) return;
+          const page = await fetchSafePageHtml(safeUrl, 2500);
           if (!page.ok) return;
           const ogMatch =
             /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i.exec(page.html) ||
@@ -1286,30 +1561,30 @@ export function createApiApp(): Express {
         xeuGnewsRss,
         imagenVerRss,
       ] = await Promise.all([
-        fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 4500),
-        fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 4500),
-        fetchSafePageHtml('https://desdelafe.mx/feed/', 4500),
-        fetchSafePageHtml('https://www.cem.org.mx/feed/', 4500),
+        fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 3800),
+        fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 3800),
+        fetchSafePageHtml('https://desdelafe.mx/feed/', 3800),
+        fetchSafePageHtml('https://www.cem.org.mx/feed/', 3800),
         fetchSafePageHtml(
           'https://www.eluniversal.com.mx/arc/outboundfeeds/rss/category/nacion/?outputType=xml',
-          4500
+          3800
         ),
-        fetchSafePageHtml('https://feeds.bbci.co.uk/mundo/rss.xml', 4500),
-        fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 4000),
-        fetchSafePageHtml('https://veracruz.quadratin.com.mx/feed/', 4500),
-        fetchSafePageHtml('https://formato7.com/feed/', 4500),
+        fetchSafePageHtml('https://feeds.bbci.co.uk/mundo/rss.xml', 3800),
+        fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 3500),
+        fetchSafePageHtml('https://veracruz.quadratin.com.mx/feed/', 3800),
+        fetchSafePageHtml('https://formato7.com/feed/', 3800),
         fetchSafePageHtml(
           'https://news.google.com/rss/search?q=%22Veracruz+puerto%22+OR+%22puerto+de+Veracruz%22&hl=es-419&gl=MX&ceid=MX:es-419',
-          4500
+          3800
         ),
-        fetchSafePageHtml('https://xeu.mx/veracruz', 4500),
+        fetchSafePageHtml('https://xeu.mx/veracruz', 3800),
         fetchSafePageHtml(
           'https://news.google.com/rss/search?q=site:xeu.mx+Veracruz&hl=es-419&gl=MX&ceid=MX:es-419',
-          4500
+          3800
         ),
         fetchSafePageHtml(
           'https://news.google.com/rss/search?q=site:imagendeveracruz.mx&hl=es-419&gl=MX&ceid=MX:es-419',
-          4500
+          3800
         ),
       ]);
 
@@ -1356,11 +1631,11 @@ export function createApiApp(): Express {
       // 2) Iglesia en el Mundo (EWTN News en Español / ACI Prensa + og:image)
       const worldItems: NewsItem[] = [];
       if (ewtnHome.ok) {
-        const ewtnLinks = extractEwtnArticleLinks(ewtnHome.html, 12);
+        const ewtnLinks = extractEwtnArticleLinks(ewtnHome.html, 10);
         const ewtnPages = await Promise.all(
           ewtnLinks.map(async (url) => ({
             url,
-            page: await fetchSafePageHtml(url, 3200),
+            page: await fetchSafePageHtml(url, 2600),
           }))
         );
         for (const { url, page } of ewtnPages) {
@@ -1510,33 +1785,38 @@ export function createApiApp(): Express {
         );
       }
 
-      // Enrich XEU Noticias lead sentences from og:description when available
-      await Promise.all(
-        veracruzItems
-          .filter((item) => item.sourceName === 'XEU Noticias' && /xeu\.mx\/veracruz\/\d+/i.test(item.sourceUrl))
-          .slice(0, 2)
-          .map(async (item) => {
-            const page = await fetchSafePageHtml(item.sourceUrl, 3000);
-            if (!page.ok) return;
-            const descMatch =
-              /<meta[^>]+(?:property="og:description"|name="description")[^>]+content="([^"]+)"/i.exec(
-                page.html
-              );
-            const cleanDesc = descMatch?.[1]
-              ? decodeHtmlEntities(descMatch[1])
-                  .replace(/^(?:Veracruz\s+Puerto\s*\|\s*|Noticia\s+veracruz\s*:\s*)/i, '')
-                  .replace(/\.{2,}\s*$/, '')
-                  .trim()
-              : '';
-            if (cleanDesc.length > 30) {
-              item.bullets = [cleanDesc];
-            }
-          })
-      );
-
+      // Enrich XEU lead sentences and missing OG images in parallel for fast serverless response
       let combined = [...vaticanItems, ...worldItems, ...cemItems, ...mexicoItems, ...veracruzItems];
       if (combined.length > 0) {
-        combined = await enrichImagesFromOg(combined);
+        await Promise.all([
+          Promise.all(
+            veracruzItems
+              .filter(
+                (item) =>
+                  item.sourceName === 'XEU Noticias' &&
+                  /xeu\.mx\/veracruz\/\d+/i.test(item.sourceUrl)
+              )
+              .slice(0, 2)
+              .map(async (item) => {
+                const page = await fetchSafePageHtml(item.sourceUrl, 2500);
+                if (!page.ok) return;
+                const descMatch =
+                  /<meta[^>]+(?:property="og:description"|name="description")[^>]+content="([^"]+)"/i.exec(
+                    page.html
+                  );
+                const cleanDesc = descMatch?.[1]
+                  ? decodeHtmlEntities(descMatch[1])
+                      .replace(/^(?:Veracruz\s+Puerto\s*\|\s*|Noticia\s+veracruz\s*:\s*)/i, '')
+                      .replace(/\.{2,}\s*$/, '')
+                      .trim()
+                  : '';
+                if (cleanDesc.length > 30) {
+                  item.bullets = [cleanDesc];
+                }
+              })
+          ),
+          enrichImagesFromOg(combined),
+        ]);
         const payload = {
           items: combined,
           citations: [
@@ -1568,17 +1848,26 @@ export function createApiApp(): Express {
         return;
       }
 
+      const safeDate = safeString(date, 20) || 'hoy';
       const prompt = [
-        `Busca las 5 noticias más importantes en español alrededor de ${date || 'hoy'} para: "Vaticano" (vaticannews.va/es), "Iglesia en el Mundo" (ewtnnews.com/es), "CEM" (cem.org.mx / desdelafe.mx), y "México" (noticias nacionales generales).`,
+        `Busca las 5 noticias más importantes en español alrededor de ${safeDate} para: "Vaticano" (vaticannews.va/es), "Iglesia en el Mundo" (ewtnnews.com/es), "CEM" (cem.org.mx / desdelafe.mx), "México" (noticias nacionales generales) y "Veracruz Puerto" (xeu.mx / imagendeveracruz.mx).`,
         `Responde ÚNICAMENTE con JSON válido {"items":[{"category":...,"title":...,"date":...,"sourceName":...,"sourceUrl":...,"bullets":[...]}]}.`,
       ].join('\n');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: prompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: prompt,
+          tools: [{ type: 'google_search' }],
+          store: false,
+        }),
+        14000
+      );
+
+      if (!interaction) {
+        res.status(504).json({ error: 'Tiempo de espera agotado al consultar noticias en vivo.' });
+        return;
+      }
 
       const parsed = safeParseJson<{
         items?: Array<{
@@ -1604,7 +1893,7 @@ export function createApiApp(): Express {
           id: `live-news-${idx}-${Date.now()}`,
           category: cat,
           title: item.title || 'Actualidad informativa',
-          date: item.date || String(date || 'Hoy'),
+          date: item.date || safeDate,
           sourceName: item.sourceName || 'Fuente verificada',
           sourceUrl: sanitizeHttpUrl(item.sourceUrl, 'https://www.ewtnnews.com/es?redirectedfrom=aci-prensa'),
           bullets:
@@ -1616,21 +1905,26 @@ export function createApiApp(): Express {
 
       res.json({ items: fallbackItems, citations: extractUrlCitations(interaction as Parameters<typeof extractUrlCitations>[0]) });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al consultar noticias en vivo.';
-      res.status(502).json({ error: message });
+      console.error('[api/news]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar noticias en vivo.' });
     }
   });
 
   // Live Pope Angelus / Regina Caeli synthesis & actual Vatican photograph for the selected date
   router.post('/angelus', async (req, res) => {
-    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
-    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
-    const yyyy = dateMatch ? Number(dateMatch[1]) : new Date().getFullYear();
-    const { season } = req.body ?? {};
+    const hasRawDate = req.body?.date !== undefined && req.body?.date !== null && req.body?.date !== '';
+    const parsedDate = hasRawDate ? parseValidIsoDate(req.body?.date) : null;
+    if (hasRawDate && !parsedDate) {
+      res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
+      return;
+    }
+    const rawDate = parsedDate?.iso ?? new Date().toISOString().slice(0, 10);
+    const yyyy = parsedDate?.yyyy ?? new Date().getFullYear();
+    const season = safeString(req.body?.season, 80);
     const isEaster = season === 'Pascua' || season === 'Tiempo Pascual';
 
     try {
-      const targetCompact = (rawDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const targetCompact = rawDate.replace(/-/g, '');
       const useLeoXiv = rawDate >= '2025-05-08' || yyyy >= 2026;
       const pontiffSlug = useLeoXiv ? 'leo-xiv' : 'francesco';
 
@@ -1752,12 +2046,22 @@ export function createApiApp(): Express {
         `Responde ÚNICAMENTE con JSON válido {"entries":[{"dateLabel":"...","liturgicalOccasion":"...","title":"...","popeName":"Papa León XIV","summaryBullets":["..."],"keyQuote":"...","prayerIntention":"...","sourceName":"Vatican News / Santa Sede","sourceUrl":"https://...","isReginaCaeli":${isEaster}}]}.`,
       ].join('\n');
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
-        input: prompt,
-        tools: [{ type: 'google_search' }],
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          input: prompt,
+          tools: [{ type: 'google_search' }],
+          store: false,
+        }),
+        14000
+      );
+
+      if (!interaction) {
+        res.status(504).json({
+          error: 'Tiempo de espera agotado al consultar el Ángelus en fuentes oficiales.',
+        });
+        return;
+      }
 
       const citations = extractUrlCitations(
         interaction as Parameters<typeof extractUrlCitations>[0]
@@ -1812,9 +2116,8 @@ export function createApiApp(): Express {
 
       res.json({ entries, citations });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al consultar el Ángelus en vivo.';
-      res.status(502).json({ error: message });
+      console.error('[api/angelus]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar el Ángelus en vivo.' });
     }
   });
 
@@ -1829,33 +2132,59 @@ export function createApiApp(): Express {
       return;
     }
 
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.hostname !== 'www.artic.edu' ||
-      !parsed.pathname.startsWith('/iiif/2/')
-    ) {
+    const isAllowedArticUrl = (u: URL) =>
+      u.protocol === 'https:' &&
+      u.hostname === 'www.artic.edu' &&
+      u.pathname.startsWith('/iiif/2/') &&
+      !u.username &&
+      !u.password;
+
+    if (!isAllowedArticUrl(parsed)) {
       res.status(403).send('Origen de imagen no permitido');
       return;
     }
 
     try {
-      const upstream = await fetch(parsed.toString(), {
-        headers: { 'User-Agent': 'SeminaristaAlDia/1.0' },
+      let targetUrl = parsed.toString();
+      let upstream = await fetch(targetUrl, {
+        headers: { 'User-Agent': 'VerbumDaily/1.0' },
+        redirect: 'manual',
         signal: AbortSignal.timeout(8000),
       });
+
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        if (!loc) {
+          res.status(502).send('Redirección inválida de imagen');
+          return;
+        }
+        const nextParsed = new URL(loc, targetUrl);
+        if (!isAllowedArticUrl(nextParsed)) {
+          res.status(403).send('Redirección de imagen no permitida');
+          return;
+        }
+        targetUrl = nextParsed.toString();
+        upstream = await fetch(targetUrl, {
+          headers: { 'User-Agent': 'VerbumDaily/1.0' },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(8000),
+        });
+      }
+
       const contentType = upstream.headers.get('content-type') || '';
       if (!upstream.ok || !contentType.startsWith('image/')) {
         res.status(502).send('No se pudo cargar la imagen del museo');
         return;
       }
 
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      if (buf.byteLength > 10 * 1024 * 1024) {
+      const buf = await readLimitedBuffer(upstream, MAX_IMAGE_BYTES);
+      if (!buf) {
         res.status(413).send('Imagen demasiado grande');
         return;
       }
 
       res.setHeader('Content-Type', contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(buf);
     } catch {
@@ -1865,20 +2194,18 @@ export function createApiApp(): Express {
 
   // Infinite museum & Catholic sacred artwork lookup per selected liturgical day
   router.post('/artwork', async (req, res) => {
-    const {
-      date = '',
-      celebrationTitle = '',
-      season = '',
-      weekdayName = '',
-      offset = 0,
-    } = req.body ?? {};
-
-    if (!date || typeof date !== 'string') {
-      res.status(400).json({ error: 'Debes indicar la fecha litúrgica.' });
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    if (!parsedDate) {
+      res.status(400).json({ error: 'Debes indicar una fecha litúrgica válida (YYYY-MM-DD).' });
       return;
     }
+    const date = parsedDate.iso;
+    const celebrationTitle = safeString(req.body?.celebrationTitle, 200);
+    const season = safeString(req.body?.season, 80);
+    const weekdayName = safeString(req.body?.weekdayName, 30);
+    const rawOffset = Number(req.body?.offset ?? 0);
+    const numericOffset = Number.isFinite(rawOffset) ? Math.min(500, Math.max(0, Math.floor(rawOffset))) : 0;
 
-    const numericOffset = Number.isFinite(Number(offset)) ? Math.max(0, Number(offset)) : 0;
     const dateSeed = date.split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 0);
     const themes = buildSacredSearchThemes(date, season, celebrationTitle, weekdayName);
     const activeTheme = themes[(dateSeed + numericOffset) % themes.length];
@@ -1936,41 +2263,39 @@ export function createApiApp(): Express {
             `Entrega JSON estricto con: title, artist, museumOrSource, yearOrPeriod, styleAndTechnique (1 frase), iconography (1-2 frases sobre los símbolos cristianos de la obra), liturgicalMeaning (1-2 frases conectando la obra con la oración del día).`,
           ].join('\n');
 
-          const interactionPromise = ai.interactions.create({
-            model: 'gemini-3.5-flash-lite',
-            input: prompt,
-            store: false,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  title: { type: 'string' },
-                  artist: { type: 'string' },
-                  museumOrSource: { type: 'string' },
-                  yearOrPeriod: { type: 'string' },
-                  styleAndTechnique: { type: 'string' },
-                  iconography: { type: 'string' },
-                  liturgicalMeaning: { type: 'string' },
+          const interaction = await withTimeout(
+            ai.interactions.create({
+              model: 'gemini-3.5-flash-lite',
+              input: prompt,
+              store: false,
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    artist: { type: 'string' },
+                    museumOrSource: { type: 'string' },
+                    yearOrPeriod: { type: 'string' },
+                    styleAndTechnique: { type: 'string' },
+                    iconography: { type: 'string' },
+                    liturgicalMeaning: { type: 'string' },
+                  },
+                  required: [
+                    'title',
+                    'artist',
+                    'museumOrSource',
+                    'yearOrPeriod',
+                    'styleAndTechnique',
+                    'iconography',
+                    'liturgicalMeaning',
+                  ],
                 },
-                required: [
-                  'title',
-                  'artist',
-                  'museumOrSource',
-                  'yearOrPeriod',
-                  'styleAndTechnique',
-                  'iconography',
-                  'liturgicalMeaning',
-                ],
               },
-            },
-          });
-
-          const interaction = await Promise.race([
-            interactionPromise,
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 14000)),
-          ]);
+            }),
+            13000
+          );
 
           const enriched = interaction
             ? safeParseJson<{
@@ -2027,30 +2352,22 @@ export function createApiApp(): Express {
         },
       });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al consultar acervos de museos.';
-      res.status(502).json({ error: message });
+      console.error('[api/artwork]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar acervos de museos.' });
     }
   });
 
   // Real live daily Santoral synchronization from Vatican News Roman Martyrology
   router.post('/santoral', async (req, res) => {
-    const rawDate = typeof req.body?.date === 'string' ? req.body.date.trim() : '';
-    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
-    if (!dateMatch) {
-      res.status(400).json({ error: 'Formato de fecha inválido (esperado YYYY-MM-DD).' });
+    const parsedDate = parseValidIsoDate(req.body?.date);
+    if (!parsedDate) {
+      res.status(400).json({ error: 'Formato de fecha inválido o fuera de rango (esperado YYYY-MM-DD).' });
       return;
     }
 
-    const mmNum = Number(dateMatch[2]);
-    const ddNum = Number(dateMatch[3]);
-    if (mmNum < 1 || mmNum > 12 || ddNum < 1 || ddNum > 31) {
-      res.status(400).json({ error: 'Fecha fuera de rango para consultar el santoral.' });
-      return;
-    }
-
-    const mm = dateMatch[2];
-    const dd = dateMatch[3];
+    const rawDate = parsedDate.iso;
+    const mm = parsedDate.mmStr;
+    const dd = parsedDate.ddStr;
     const listUrl = `https://www.vaticannews.va/es/santos/${mm}/${dd}.html`;
 
     try {
@@ -2151,9 +2468,8 @@ export function createApiApp(): Express {
         sourceUrl: listUrl,
       });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Error al consultar el santoral del día.';
-      res.status(502).json({ error: message });
+      console.error('[api/santoral]', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Error al consultar el santoral del día.' });
     }
   });
 
@@ -2187,7 +2503,7 @@ export function createApiApp(): Express {
   let ritualCatalogCache: { expiresAt: number; items: RitualSummary[] } | null = null;
   const ritualDetailCache = new Map<string, { expiresAt: number; detail: RitualDetail }>();
 
-  router.all('/rituales', async (_req, res) => {
+  const handleRitualesCatalog = async (_req: express.Request, res: express.Response) => {
     try {
       if (ritualCatalogCache && ritualCatalogCache.expiresAt > Date.now()) {
         res.json({
@@ -2246,7 +2562,9 @@ export function createApiApp(): Express {
         sourceUrl: 'https://liturgiapapal.org/',
       });
     }
-  });
+  };
+
+  router.route('/rituales').get(handleRitualesCatalog).post(handleRitualesCatalog);
 
   // Fetch & structure an individual ritual page from liturgiapapal.org with resilient curated fallback
   router.post('/rituales/detail', async (req, res) => {
@@ -2304,10 +2622,15 @@ export function createApiApp(): Express {
             !detail.pdfAttachments?.length && seedDetail?.pdfAttachments?.length
               ? { ...detail, pdfAttachments: seedDetail.pdfAttachments }
               : detail;
-          ritualDetailCache.set(safeUrl, {
-            expiresAt: Date.now() + 30 * 60 * 1000,
-            detail: mergedDetail,
-          });
+          boundedCacheSet(
+            ritualDetailCache,
+            safeUrl,
+            {
+              expiresAt: Date.now() + 30 * 60 * 1000,
+              detail: mergedDetail,
+            },
+            MAX_RITUAL_DETAIL_CACHE
+          );
           res.json({ ritual: mergedDetail });
           return;
         }
@@ -2358,61 +2681,21 @@ export function createApiApp(): Express {
       }
     })();
 
-    const cleanFileName =
-      (requestedName || fallbackName)
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\.pdf$/i, '')
-        .replace(/[^a-zA-Z0-9._-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 80) || 'ritual-liturgia-papal';
+    const cleanFileName = sanitizePdfFilename(requestedName || fallbackName, 'ritual-liturgia-papal');
 
     try {
-      const headers = {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'application/pdf,*/*;q=0.8',
-      };
-
-      let targetUrl = safePdfUrl;
-      let upstream = await fetch(targetUrl, {
-        headers,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(15000),
-      });
-
-      // Follow at most one verified redirect inside liturgiapapal.org
-      if (upstream.status >= 300 && upstream.status < 400) {
-        const loc = upstream.headers.get('location');
-        const resolvedLoc = loc ? new URL(loc, targetUrl).toString() : undefined;
-        const safeRedirect = isSafeLiturgiaPapalPdfUrl(resolvedLoc);
-        if (!safeRedirect) {
-          res.status(502).json({ error: 'Redirección no permitida para el PDF original.' });
-          return;
-        }
-        targetUrl = safeRedirect;
-        upstream = await fetch(targetUrl, {
-          headers,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(15000),
-        });
-      }
-
-      if (!upstream.ok) {
-        res.status(502).json({
-          error: 'No se pudo obtener el PDF original desde liturgiapapal.org.',
-        });
-        return;
-      }
-
-      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
-      const buffer = Buffer.from(await upstream.arrayBuffer());
-      const hasPdfMagic = buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
-
-      if (!hasPdfMagic && !contentType.includes('application/pdf')) {
-        res.status(502).json({
-          error: 'El archivo remoto no es un documento PDF válido.',
-        });
+      const result = await fetchSafeLiturgiaPapalPdfBuffer(safePdfUrl, MAX_SINGLE_PDF_BYTES, 15000);
+      if (!result.ok) {
+        const status = result.reason === 'too_large' ? 413 : 502;
+        const msg =
+          result.reason === 'redirect'
+            ? 'Redirección no permitida para el PDF original.'
+            : result.reason === 'too_large'
+              ? 'El PDF original excede el tamaño máximo permitido.'
+              : result.reason === 'invalid'
+                ? 'El archivo remoto no es un documento PDF válido.'
+                : 'No se pudo obtener el PDF original desde liturgiapapal.org.';
+        res.status(status).json({ error: msg });
         return;
       }
 
@@ -2424,7 +2707,7 @@ export function createApiApp(): Express {
       );
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400');
-      res.send(buffer);
+      res.send(result.buffer);
     } catch {
       res.status(502).json({
         error: 'Tiempo de espera agotado al descargar el PDF original de liturgiapapal.org.',
@@ -2456,39 +2739,22 @@ export function createApiApp(): Express {
 
     const requestedName =
       typeof req.query.filename === 'string' ? req.query.filename.trim() : '';
-    const cleanFileName =
-      (requestedName || 'ritual-liturgia-papal-original')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\.pdf$/i, '')
-        .replace(/[^a-zA-Z0-9._-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 80) || 'ritual-liturgia-papal-original';
+    const cleanFileName = sanitizePdfFilename(requestedName, 'ritual-liturgia-papal-original');
 
     try {
-      const headers = {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'application/pdf,*/*;q=0.8',
-      };
-
-      const buffers = await Promise.all(
-        safeUrls.map(async (url) => {
-          const resp = await fetch(url, {
-            headers,
-            redirect: 'follow',
-            signal: AbortSignal.timeout(18000),
-          });
-          if (!resp.ok) return null;
-          const finalSafe = isSafeLiturgiaPapalPdfUrl(resp.url || url);
-          if (!finalSafe) return null;
-          const buf = Buffer.from(await resp.arrayBuffer());
-          const hasPdfMagic = buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
-          return hasPdfMagic ? buf : null;
-        })
+      const results = await Promise.all(
+        safeUrls.map((url) => fetchSafeLiturgiaPapalPdfBuffer(url, MAX_SINGLE_PDF_BYTES, 15000))
       );
 
-      const validBuffers = buffers.filter((b): b is NonNullable<typeof b> => b !== null);
+      const validBuffers: Buffer[] = [];
+      let totalBytes = 0;
+      for (const r of results) {
+        if (!r.ok) continue;
+        if (totalBytes + r.buffer.byteLength > MAX_BUNDLE_PDF_BYTES) break;
+        totalBytes += r.buffer.byteLength;
+        validBuffers.push(r.buffer);
+      }
+
       if (validBuffers.length === 0) {
         res.status(502).json({
           error: 'No se pudieron obtener los archivos PDF originales desde liturgiapapal.org.',
@@ -2529,7 +2795,37 @@ export function createApiApp(): Express {
 
   // Mount under both /api (standard Express & preserved paths) and / (rewritten Vercel serverless paths)
   app.use('/api', router);
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Ruta de API no encontrada.' });
+  });
   app.use('/', router);
+
+  // Clean JSON error handler (handles malformed JSON payloads without leaking stack traces)
+  app.use(
+    (
+      err: { status?: number; type?: string; message?: string },
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Cuerpo JSON inválido en la solicitud.' });
+        return;
+      }
+      if (err?.type === 'entity.too.large') {
+        res.status(413).json({ error: 'La solicitud excede el tamaño máximo permitido.' });
+        return;
+      }
+      console.error(`[api] ${req.method} ${req.path}`, err?.message || err);
+      res.status(err?.status && err.status >= 400 && err.status < 600 ? err.status : 500).json({
+        error: 'Error interno del servidor.',
+      });
+    }
+  );
 
   return app;
 }
