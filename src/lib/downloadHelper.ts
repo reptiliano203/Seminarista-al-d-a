@@ -3,6 +3,7 @@ import type {
   HourPreparation,
   LiturgicalDayInfo,
   LiveLiturgyHourResponse,
+  MonicionesSet,
   RitualDetail,
 } from '../types/liturgy';
 
@@ -494,12 +495,59 @@ export function buildLiveLiturgyHourPdfBlob(
   return buildLiveLiturgyHourPdf(day, rankLabel, liveData, customNotes).output('blob');
 }
 
+export function buildMonicionesPdf(
+  day: LiturgicalDayInfo,
+  moniciones: MonicionesSet
+): jsPDF {
+  const pdf = new RitualPdfWriter(`Verbum Daily · Moniciones · ${day.formattedDate}`);
+  pdf.addHeader(
+    `Verbum Daily · Servicio del Ambón · ${day.formattedDate}`,
+    `Moniciones — ${moniciones.occasion}`,
+    `${day.celebrationTitle} · ${day.season} · Color ${day.color}`
+  );
+
+  pdf.addRubricHeading('1. Monición de Entrada');
+  pdf.addParagraph(moniciones.entrada, { fontSize: 12, spaceAfter: 5 });
+
+  pdf.addRubricHeading('2. Monición a las Lecturas');
+  pdf.addParagraph(moniciones.lecturas, { fontSize: 12, spaceAfter: 5 });
+
+  pdf.addRubricHeading('3. Monición al Evangelio');
+  pdf.addParagraph(moniciones.evangelio, { fontSize: 12, spaceAfter: 5 });
+
+  if (moniciones.rubricTip?.trim()) {
+    pdf.addAntiphonBox('Nota de rúbrica pastoral', [moniciones.rubricTip.trim()]);
+  }
+
+  return pdf.finalize();
+}
+
+export function buildMonicionesPdfBlob(
+  day: LiturgicalDayInfo,
+  moniciones: MonicionesSet
+): Blob {
+  return buildMonicionesPdf(day, moniciones).output('blob');
+}
+
 export function buildRitualOriginalPdfProxyUrl(pdfUrl: string, title?: string): string {
   const params = new URLSearchParams({ url: pdfUrl });
   if (title) {
     params.set('filename', sanitizeFilenameSlug(title));
   }
   return `/api/rituales/pdf?${params.toString()}`;
+}
+
+export function buildRitualOriginalPdfPreviewUrl(pdfUrl: string): string {
+  const params = new URLSearchParams({ url: pdfUrl, inline: '1' });
+  return `/api/rituales/pdf?${params.toString()}`;
+}
+
+export function buildRitualOriginalPdfBundleProxyUrl(pdfUrls: string[], title?: string): string {
+  const params = new URLSearchParams({ urls: pdfUrls.join(',') });
+  if (title) {
+    params.set('filename', sanitizeFilenameSlug(title));
+  }
+  return `/api/rituales/pdf-bundle?${params.toString()}`;
 }
 
 export function triggerBlobDownload(filename: string, blob: Blob): boolean {

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { type Express } from 'express';
 import { GoogleGenAI } from '@google/genai';
+import { PDFDocument } from 'pdf-lib';
 import {
   extractDominicosLecturasHref,
   parseDominicosReadings,
@@ -25,6 +26,7 @@ import {
   normalizeNewsImageUrl,
   parseArticleOgAndLead,
   parseRssFeed,
+  parseXeuVeracruzHtml,
   summaryToBullets,
 } from '../src/lib/newsParser.ts';
 import {
@@ -1244,12 +1246,12 @@ export function createApiApp(): Express {
       const needImage = items
         .map((item, idx) => ({ item, idx }))
         .filter(({ item }) => !item.imagePath)
-        .slice(0, 12);
+        .slice(0, 18);
 
       await Promise.all(
         needImage.map(async ({ item, idx }) => {
           const safeUrl = isSafeHttpUrl(item.sourceUrl);
-          if (!safeUrl) return;
+          if (!safeUrl || /news\.google\.com/i.test(safeUrl)) return;
           const page = await fetchSafePageHtml(safeUrl, 3200);
           if (!page.ok) return;
           const ogMatch =
@@ -1277,6 +1279,12 @@ export function createApiApp(): Express {
         elUniversalRss,
         bbcMundoRss,
         jornadaRss,
+        quadratinVerRss,
+        formato7Rss,
+        googleVerRss,
+        xeuVerHtml,
+        xeuGnewsRss,
+        imagenVerRss,
       ] = await Promise.all([
         fetchSafePageHtml('https://www.vaticannews.va/es.rss.xml', 4500),
         fetchSafePageHtml('https://www.ewtnnews.com/es?redirectedfrom=aci-prensa', 4500),
@@ -1288,6 +1296,21 @@ export function createApiApp(): Express {
         ),
         fetchSafePageHtml('https://feeds.bbci.co.uk/mundo/rss.xml', 4500),
         fetchSafePageHtml('https://www.jornada.com.mx/rss/edicion.xml', 4000),
+        fetchSafePageHtml('https://veracruz.quadratin.com.mx/feed/', 4500),
+        fetchSafePageHtml('https://formato7.com/feed/', 4500),
+        fetchSafePageHtml(
+          'https://news.google.com/rss/search?q=%22Veracruz+puerto%22+OR+%22puerto+de+Veracruz%22&hl=es-419&gl=MX&ceid=MX:es-419',
+          4500
+        ),
+        fetchSafePageHtml('https://xeu.mx/veracruz', 4500),
+        fetchSafePageHtml(
+          'https://news.google.com/rss/search?q=site:xeu.mx+Veracruz&hl=es-419&gl=MX&ceid=MX:es-419',
+          4500
+        ),
+        fetchSafePageHtml(
+          'https://news.google.com/rss/search?q=site:imagendeveracruz.mx&hl=es-419&gl=MX&ceid=MX:es-419',
+          4500
+        ),
       ]);
 
       const seenTitles = new Set<string>();
@@ -1416,7 +1439,102 @@ export function createApiApp(): Express {
         );
       }
 
-      let combined = [...vaticanItems, ...worldItems, ...cemItems, ...mexicoItems];
+      // 5) Veracruz Puerto (XEU Noticias, Imagen de Veracruz, Quadratín Veracruz, Formato 7 y respaldo Google News)
+      const veracruzItems: NewsItem[] = [];
+      const xeuParsed = prioritizeWithImages([
+        ...(xeuVerHtml.ok
+          ? parseXeuVeracruzHtml(xeuVerHtml.html, 8).map((a) => ({ ...a, src: 'XEU Noticias' }))
+          : []),
+        ...(xeuGnewsRss.ok
+          ? parseRssFeed(xeuGnewsRss.html, 6).map((a) => ({
+              ...a,
+              title: a.title.replace(/\s*-\s*xeu\.mx$/i, '').trim() || a.title,
+              src: 'XEU Noticias',
+            }))
+          : []),
+      ]);
+      const imagenParsed = imagenVerRss.ok
+        ? parseRssFeed(imagenVerRss.html, 8)
+            .filter((a) => a.title.length > 22)
+            .map((a) => ({
+              ...a,
+              title: a.title.replace(/\s*-\s*Imagen de Veracruz$/i, '').trim() || a.title,
+              summary: '',
+              src: 'Imagen de Veracruz',
+            }))
+        : [];
+      const quadratinParsed = quadratinVerRss.ok
+        ? prioritizeWithImages(
+            parseRssFeed(quadratinVerRss.html, 8).map((a) => ({ ...a, src: 'Quadratín Veracruz' }))
+          )
+        : [];
+      const formato7Parsed = formato7Rss.ok
+        ? prioritizeWithImages(
+            parseRssFeed(formato7Rss.html, 8).map((a) => ({ ...a, src: 'Formato 7 Veracruz' }))
+          )
+        : [];
+      const googleVerParsed = googleVerRss.ok
+        ? parseRssFeed(googleVerRss.html, 8).map((a) => ({
+            ...a,
+            title: a.title.replace(/\s*-\s*[^-]+$/, '').trim() || a.title,
+            src: 'Veracruz Puerto · Prensa',
+          }))
+        : [];
+
+      // Interleave across all Veracruz sources so XEU Noticias, Imagen de Veracruz, Quadratín y Formato 7 estén representados
+      const verBuckets = [xeuParsed, imagenParsed, quadratinParsed, formato7Parsed, googleVerParsed];
+      const verPool: typeof xeuParsed = [];
+      for (let round = 0; round < 6; round++) {
+        for (const bucket of verBuckets) {
+          if (bucket[round]) verPool.push(bucket[round]);
+        }
+      }
+
+      for (const [i, art] of verPool.entries()) {
+        pushUnique(
+          veracruzItems,
+          {
+            id: `ver-rss-${i}-${Date.now()}`,
+            category: 'Veracruz Puerto',
+            title: art.title.trim(),
+            date: art.pubDate,
+            sourceName: art.src,
+            sourceUrl: art.link,
+            bullets:
+              art.src === 'Imagen de Veracruz'
+                ? [`Nota publicada por Imagen de Veracruz: ${art.title}.`]
+                : summaryToBullets(art.title, art.summary),
+            ...(art.imageUrl ? { imagePath: art.imageUrl, imageAlt: art.title } : {}),
+          },
+          5
+        );
+      }
+
+      // Enrich XEU Noticias lead sentences from og:description when available
+      await Promise.all(
+        veracruzItems
+          .filter((item) => item.sourceName === 'XEU Noticias' && /xeu\.mx\/veracruz\/\d+/i.test(item.sourceUrl))
+          .slice(0, 2)
+          .map(async (item) => {
+            const page = await fetchSafePageHtml(item.sourceUrl, 3000);
+            if (!page.ok) return;
+            const descMatch =
+              /<meta[^>]+(?:property="og:description"|name="description")[^>]+content="([^"]+)"/i.exec(
+                page.html
+              );
+            const cleanDesc = descMatch?.[1]
+              ? decodeHtmlEntities(descMatch[1])
+                  .replace(/^(?:Veracruz\s+Puerto\s*\|\s*|Noticia\s+veracruz\s*:\s*)/i, '')
+                  .replace(/\.{2,}\s*$/, '')
+                  .trim()
+              : '';
+            if (cleanDesc.length > 30) {
+              item.bullets = [cleanDesc];
+            }
+          })
+      );
+
+      let combined = [...vaticanItems, ...worldItems, ...cemItems, ...mexicoItems, ...veracruzItems];
       if (combined.length > 0) {
         combined = await enrichImagesFromOg(combined);
         const payload = {
@@ -1429,7 +1547,10 @@ export function createApiApp(): Express {
             },
             { url: 'https://www.cem.org.mx/', title: 'CEM México' },
             { url: 'https://www.eluniversal.com.mx/nacion/', title: 'El Universal (México)' },
-            { url: 'https://www.bbc.com/mundo', title: 'BBC Mundo' },
+            { url: 'https://xeu.mx/veracruz', title: 'XEU Noticias' },
+            { url: 'https://imagendeveracruz.mx/', title: 'Imagen de Veracruz' },
+            { url: 'https://veracruz.quadratin.com.mx/', title: 'Quadratín Veracruz' },
+            { url: 'https://formato7.com/', title: 'Formato 7 Veracruz' },
           ],
         };
         newsCache = {
@@ -1475,7 +1596,8 @@ export function createApiApp(): Express {
           item.category === 'Vaticano' ||
           item.category === 'Iglesia en el Mundo' ||
           item.category === 'CEM' ||
-          item.category === 'México'
+          item.category === 'México' ||
+          item.category === 'Veracruz Puerto'
             ? item.category
             : 'Vaticano';
         return {
@@ -2177,11 +2299,16 @@ export function createApiApp(): Express {
       if (page.ok) {
         const detail = parseLiturgiaPapalRitualArticle(page.html, safeUrl, category);
         if (detail) {
+          const seedDetail = findSeedRitualDetail(safeUrl);
+          const mergedDetail: RitualDetail =
+            !detail.pdfAttachments?.length && seedDetail?.pdfAttachments?.length
+              ? { ...detail, pdfAttachments: seedDetail.pdfAttachments }
+              : detail;
           ritualDetailCache.set(safeUrl, {
             expiresAt: Date.now() + 30 * 60 * 1000,
-            detail,
+            detail: mergedDetail,
           });
-          res.json({ ritual: detail });
+          res.json({ ritual: mergedDetail });
           return;
         }
       }
@@ -2289,14 +2416,113 @@ export function createApiApp(): Express {
         return;
       }
 
+      const inlineMode = req.query.inline === '1' || req.query.inline === 'true';
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}.pdf"`);
+      res.setHeader(
+        'Content-Disposition',
+        `${inlineMode ? 'inline' : 'attachment'}; filename="${cleanFileName}.pdf"`
+      );
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(buffer);
     } catch {
       res.status(502).json({
         error: 'Tiempo de espera agotado al descargar el PDF original de liturgiapapal.org.',
+      });
+    }
+  });
+
+  // Losslessly concatenate multi-part original PDFs from liturgiapapal.org into one single original PDF
+  router.get('/rituales/pdf-bundle', async (req, res) => {
+    const rawUrls = typeof req.query.urls === 'string' ? req.query.urls.trim() : '';
+    const rawList = rawUrls
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    const safeUrls: string[] = [];
+    for (const candidate of rawList) {
+      const safe = isSafeLiturgiaPapalPdfUrl(candidate);
+      if (safe && !safeUrls.includes(safe)) {
+        safeUrls.push(safe);
+      }
+    }
+
+    if (safeUrls.length === 0) {
+      res.status(400).json({ error: 'No se proporcionaron URLs válidas de PDFs de liturgiapapal.org.' });
+      return;
+    }
+
+    const requestedName =
+      typeof req.query.filename === 'string' ? req.query.filename.trim() : '';
+    const cleanFileName =
+      (requestedName || 'ritual-liturgia-papal-original')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\.pdf$/i, '')
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || 'ritual-liturgia-papal-original';
+
+    try {
+      const headers = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'application/pdf,*/*;q=0.8',
+      };
+
+      const buffers = await Promise.all(
+        safeUrls.map(async (url) => {
+          const resp = await fetch(url, {
+            headers,
+            redirect: 'follow',
+            signal: AbortSignal.timeout(18000),
+          });
+          if (!resp.ok) return null;
+          const finalSafe = isSafeLiturgiaPapalPdfUrl(resp.url || url);
+          if (!finalSafe) return null;
+          const buf = Buffer.from(await resp.arrayBuffer());
+          const hasPdfMagic = buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+          return hasPdfMagic ? buf : null;
+        })
+      );
+
+      const validBuffers = buffers.filter((b): b is NonNullable<typeof b> => b !== null);
+      if (validBuffers.length === 0) {
+        res.status(502).json({
+          error: 'No se pudieron obtener los archivos PDF originales desde liturgiapapal.org.',
+        });
+        return;
+      }
+
+      if (validBuffers.length === 1) {
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}.pdf"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.send(validBuffers[0]);
+        return;
+      }
+
+      const merged = await PDFDocument.create();
+      for (const buf of validBuffers) {
+        const srcDoc = await PDFDocument.load(buf, { ignoreEncryption: true });
+        const copiedPages = await merged.copyPages(srcDoc, srcDoc.getPageIndices());
+        for (const page of copiedPages) {
+          merged.addPage(page);
+        }
+      }
+
+      const mergedBytes = Buffer.from(await merged.save());
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}.pdf"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(mergedBytes);
+    } catch {
+      res.status(502).json({
+        error: 'No se pudo reunir el documento PDF original de liturgiapapal.org.',
       });
     }
   });

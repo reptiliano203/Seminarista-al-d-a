@@ -279,5 +279,67 @@ export function buildCuratedNews(day: LiturgicalDayInfo): NewsItem[] {
         'Secretarías de Salud estatales llaman a completar esquemas de vacunación invernal en adultos mayores y niños.',
       ],
     },
+
+    // ==================== VERACRUZ PUERTO (5) ====================
+    {
+      id: 'ver-1',
+      category: 'Veracruz Puerto',
+      title: 'Diócesis de Veracruz convoca a celebraciones decembrinas y posadas comunitarias en parroquias del puerto',
+      date: day.formattedDate,
+      sourceName: 'Quadratín Veracruz',
+      sourceUrl: 'https://veracruz.quadratin.com.mx/',
+      bullets: [
+        'La Catedral de Nuestra Señora de la Asunción y parroquias de la zona conurbada Veracruz–Boca del Río organizan horarios especiales de confesiones y Misas.',
+        'Agentes de pastoral social coordinan colectas de alimentos y abrigo para familias vulnerables del puerto.',
+      ],
+    },
+    {
+      id: 'ver-2',
+      category: 'Veracruz Puerto',
+      title: 'Puerto de Veracruz mantiene dinamismo en operaciones portuarias y comercio marítimo en el cierre de año',
+      date: day.formattedDate,
+      sourceName: 'Quadratín Veracruz',
+      sourceUrl: 'https://veracruz.quadratin.com.mx/',
+      bullets: [
+        'El recinto portuario veracruzano registra flujo constante de mercancías agrícolas, contenedores y carga general.',
+        'Autoridades y cámaras empresariales destacan la coordinación logística para atender la temporada decembrina.',
+      ],
+    },
+    {
+      id: 'ver-3',
+      category: 'Veracruz Puerto',
+      title: 'Autoridades locales refuerzan operativos viales y de protección civil en el Centro Histórico y malecón',
+      date: day.formattedDate,
+      sourceName: 'Formato 7 Veracruz',
+      sourceUrl: 'https://formato7.com/',
+      bullets: [
+        'Se despliegan acciones preventivas por frentes fríos y rachas de viento del norte en la costa veracruzana.',
+        'Se recomienda a la población atender avisos de capitanía de puerto y tránsito municipal.',
+      ],
+    },
+    {
+      id: 'ver-4',
+      category: 'Veracruz Puerto',
+      title: 'Zona conurbada Veracruz–Boca del Río registra afluencia turística en recintos históricos y playas',
+      date: day.formattedDate,
+      sourceName: 'Quadratín Veracruz',
+      sourceUrl: 'https://veracruz.quadratin.com.mx/',
+      bullets: [
+        'Prestadores de servicios reportan mayor ocupación hotelera durante el periodo vacacional de diciembre.',
+        'Se mantienen actividades culturales y religiosas en torno a la Plaza de Armas y la Catedral.',
+      ],
+    },
+    {
+      id: 'ver-5',
+      category: 'Veracruz Puerto',
+      title: 'Comunidades educativas y parroquiales de Veracruz realizan jornadas solidarias de fin de año',
+      date: day.formattedDate,
+      sourceName: 'Formato 7 Veracruz',
+      sourceUrl: 'https://formato7.com/',
+      bullets: [
+        'Grupos juveniles y familias participan en entregas de despensas y juguetes en colonias del puerto.',
+        'Se fortalecen redes de apoyo comunitario en colaboración con voluntariado local.',
+      ],
+    },
   ];
 }

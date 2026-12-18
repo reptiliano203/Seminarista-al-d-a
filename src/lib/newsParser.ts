@@ -11,7 +11,7 @@ export interface ParsedFeedArticle {
 }
 
 const GENERIC_IMAGE_PATTERN =
-  /1200x630BN\.jpg|default[-_]?og|\/(?:logo|favicon|avatar|placeholder)(?:[-_.]|$)/i;
+  /1200x630BN\.jpg|default[-_]?og|\/(?:logo|favicon|avatar|placeholder)(?:[-_.]|$)|J6_coFbogxhRI9iM864NL_liGXvsQp2AupsKei7z0cNNfDvGUmWUy20nuUhkREQyrpY4bEeIBuc/i;
 
 export function normalizeNewsImageUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
@@ -213,3 +213,99 @@ export function parseArticleOgAndLead(
     ...(imageUrl ? { imagePath: imageUrl, imageAlt: title } : {}),
   };
 }
+
+const SPANISH_MONTHS_SHORT = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+function extractXeuDate(titleRaw: string, imageUrl?: string): string {
+  const esDate = /\b(\d{1,2})\s+(?:de\s+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\s+(?:de\s+)?(\d{4})/i.exec(
+    titleRaw
+  );
+  if (esDate) {
+    return `${esDate[1]} ${esDate[2].slice(0, 3).toLowerCase()} ${esDate[3]}`;
+  }
+  if (imageUrl) {
+    const fnDate = /xeu(\d{4})(\d{2})(\d{2})\d{6}/i.exec(imageUrl);
+    if (fnDate) {
+      const mIdx = Number.parseInt(fnDate[2], 10) - 1;
+      const month = SPANISH_MONTHS_SHORT[mIdx] || fnDate[2];
+      return `${Number.parseInt(fnDate[3], 10)} ${month} ${fnDate[1]}`;
+    }
+  }
+  return 'Reciente';
+}
+
+function cleanXeuTitle(raw: string): string {
+  return cleanInlineText(raw)
+    .replace(
+      /^(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+\d{1,2}\s+(?:de\s+)?[a-záéíóú]+\s+(?:de\s+)?\d{4}\s*/i,
+      ''
+    )
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function parseXeuVeracruzHtml(html: string, limit = 10): ParsedFeedArticle[] {
+  const matches = [
+    ...html.matchAll(/<a[^>]+href="([^"]*\/veracruz\/\d+\/[^"?#]+)"[^>]*>([\s\S]*?)<\/a>/gi),
+  ];
+  const byUrl = new Map<string, { url: string; rawTitle: string; rawImg?: string }>();
+
+  for (const m of matches) {
+    const rawHref = m[1].trim();
+    const fullUrl = isSafeHttpUrl(
+      rawHref.startsWith('http') ? rawHref : `https://xeu.mx${rawHref.startsWith('/') ? '' : '/'}${rawHref}`
+    );
+    if (!fullUrl || !/xeu\.mx\/veracruz\/\d+\//i.test(fullUrl)) continue;
+
+    const existing = byUrl.get(fullUrl) ?? { url: fullUrl, rawTitle: '' };
+    const textCandidate = cleanInlineText(m[2]);
+    if (textCandidate.length > existing.rawTitle.length) {
+      existing.rawTitle = textCandidate;
+    }
+
+    if (!existing.rawImg) {
+      const imgMatch = /(?:data-src|src)="([^"]+\.(?:webp|jpg|jpeg|png)(?:\?[^"]*)?)"/i.exec(m[2]);
+      if (imgMatch?.[1]) {
+        const absImg = imgMatch[1].startsWith('http')
+          ? imgMatch[1]
+          : `https://xeu.mx${imgMatch[1].startsWith('/') ? '' : '/'}${imgMatch[1]}`;
+        existing.rawImg = absImg.replace('/thumb/', '/standard/');
+      }
+    }
+
+    byUrl.set(fullUrl, existing);
+  }
+
+  const articles: ParsedFeedArticle[] = [];
+  for (const entry of byUrl.values()) {
+    const title = cleanXeuTitle(entry.rawTitle);
+    if (!title || title.length < 18) continue;
+    const imageUrl = normalizeNewsImageUrl(entry.rawImg);
+    const pubDate = extractXeuDate(entry.rawTitle, imageUrl);
+    articles.push({
+      title,
+      link: entry.url,
+      pubDate,
+      summary: `Reporte local de XEU Noticias en Veracruz Puerto: ${title}.`,
+      ...(imageUrl ? { imageUrl } : {}),
+    });
+    if (articles.length >= limit) break;
+  }
+
+  return articles;
+}
+

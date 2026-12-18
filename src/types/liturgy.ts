@@ -96,7 +96,8 @@ export type NewsCategory =
   | 'Vaticano'
   | 'Iglesia en el Mundo'
   | 'CEM'
-  | 'México';
+  | 'México'
+  | 'Veracruz Puerto';
 
 export interface LiturgicalDayInfo {
   date: string; // YYYY-MM-DD

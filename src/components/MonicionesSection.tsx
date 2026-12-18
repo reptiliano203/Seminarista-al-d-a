@@ -1,6 +1,11 @@
-import React from 'react';
-import { ArrowLeft, Check, Copy, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Check, Copy, Download, Sparkles } from 'lucide-react';
 import type { LiturgicalDayInfo, MonicionesSet } from '../types/liturgy';
+import {
+  buildMonicionesPdfBlob,
+  sanitizeFilenameSlug,
+  triggerBlobDownload,
+} from '../lib/downloadHelper';
 import { CatholicEmblem, SectionEmblemHeader } from './CatholicEmblems';
 
 interface MonicionesSectionProps {
@@ -43,6 +48,17 @@ export const MonicionesSection: React.FC<MonicionesSectionProps> = ({
   onCopyMoniciones,
   onBackHome,
 }) => {
+  const [pdfDownloaded, setPdfDownloaded] = useState(false);
+
+  const handleDownloadPdf = () => {
+    const blob = buildMonicionesPdfBlob(day, moniciones);
+    const filename = `${sanitizeFilenameSlug(`moniciones-${moniciones.occasion}-${day.date}`)}.pdf`;
+    if (triggerBlobDownload(filename, blob)) {
+      setPdfDownloaded(true);
+      setTimeout(() => setPdfDownloaded(false), 1800);
+    }
+  };
+
   return (
     <section id="moniciones" className="py-10 sm:py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -164,23 +180,42 @@ export const MonicionesSection: React.FC<MonicionesSectionProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onCopyMoniciones}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] border border-[#D4C7B2] hover:bg-[#EAE1D0] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                {monicionesCopied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
-                    <span>Copiadas</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-[#9E1C20]" />
-                    <span>Copiar moniciones</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onCopyMoniciones}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] border border-[#D4C7B2] hover:bg-[#EAE1D0] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {monicionesCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
+                      <span>Copiadas</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#9E1C20]" />
+                      <span>Copiar moniciones</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {pdfDownloaded ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>PDF descargado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Descargar PDF</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="mt-6 space-y-6 divide-y divide-[#DFD5C3]/80">

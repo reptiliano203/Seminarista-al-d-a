@@ -12,7 +12,8 @@ const NEWS_CATEGORY_EMBLEMS: Record<Exclude<NewsCategory, 'Todas'>, CatholicSymb
   Vaticano: 'papalKeys',
   'Iglesia en el Mundo': 'globeCross',
   CEM: 'guadalupeRose',
-  México: 'anchorCross',
+  México: 'trefoilCross',
+  'Veracruz Puerto': 'liturgicalSun',
 };
 
 interface NewsSectionProps {
@@ -31,6 +32,7 @@ const NEWS_TABS: NewsCategory[] = [
   'Iglesia en el Mundo',
   'CEM',
   'México',
+  'Veracruz Puerto',
 ];
 
 const ORDERED_CATEGORIES: Array<Exclude<NewsCategory, 'Todas'>> = [
@@ -38,6 +40,7 @@ const ORDERED_CATEGORIES: Array<Exclude<NewsCategory, 'Todas'>> = [
   'Iglesia en el Mundo',
   'CEM',
   'México',
+  'Veracruz Puerto',
 ];
 
 const CATEGORY_SUBTITLES: Record<Exclude<NewsCategory, 'Todas'>, string> = {
@@ -45,6 +48,7 @@ const CATEGORY_SUBTITLES: Record<Exclude<NewsCategory, 'Todas'>, string> = {
   'Iglesia en el Mundo': 'Iglesia universal, diócesis y misión — 5 noticias principales',
   CEM: 'Conferencia del Episcopado Mexicano y vida eclesial en México — 5 noticias principales',
   México: 'Actualidad nacional de México (economía, sociedad, legislación e infraestructura) — 5 noticias principales',
+  'Veracruz Puerto': 'Actualidad local de Veracruz puerto y zona conurbada — 5 noticias principales',
 };
 
 const CATEGORY_FALLBACK_IMAGES: Record<Exclude<NewsCategory, 'Todas'>, string> = {
@@ -52,6 +56,7 @@ const CATEGORY_FALLBACK_IMAGES: Record<Exclude<NewsCategory, 'Todas'>, string> =
   'Iglesia en el Mundo': '/images/hero_liturgy_altar_1797355524288.jpg',
   CEM: '/images/news_mexico_basilica_1797355525921.jpg',
   México: '/images/news_mexico_basilica_1797355525921.jpg',
+  'Veracruz Puerto': '/images/news_mexico_basilica_1797355525921.jpg',
 };
 
 function isLikelyPortraitDocument(url: string): boolean {
@@ -215,9 +220,9 @@ export const NewsSection: React.FC<NewsSectionProps> = ({
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 pb-8 border-b border-[#DFD5C3]">
           <SectionEmblemHeader
             symbol="mitreStaff"
-            kicker="08 · Actualidad Eclesial y Nacional"
-            title="Noticias del Vaticano, Iglesia, CEM y México"
-            subtitle="Las noticias más relevantes de cada ámbito con su fotografía correspondiente, puntos concretos y enlaces directos a Vatican News, EWTN News (ACI Prensa), CEM y prensa nacional."
+            kicker="08 · Actualidad Eclesial, Nacional y Local"
+            title="Noticias del Vaticano, Iglesia, CEM, México y Veracruz Puerto"
+            subtitle="Las noticias más relevantes de cada ámbito con su fotografía correspondiente, puntos concretos y enlaces directos a Vatican News, EWTN News (ACI Prensa), CEM, prensa nacional, XEU Noticias e Imagen de Veracruz."
           >
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5A5046]">
               <span className="font-semibold text-[#9E1C20]">Fuentes conectadas:</span>
@@ -252,6 +257,38 @@ export const NewsSection: React.FC<NewsSectionProps> = ({
                 className="underline underline-offset-4 hover:text-[#9E1C20]"
               >
                 El Universal
+              </a>
+              <a
+                href="https://xeu.mx/veracruz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-[#9E1C20]"
+              >
+                XEU Noticias
+              </a>
+              <a
+                href="https://imagendeveracruz.mx/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-[#9E1C20]"
+              >
+                Imagen de Veracruz
+              </a>
+              <a
+                href="https://veracruz.quadratin.com.mx/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-[#9E1C20]"
+              >
+                Quadratín Veracruz
+              </a>
+              <a
+                href="https://formato7.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 hover:text-[#9E1C20]"
+              >
+                Formato 7
               </a>
             </div>
           </SectionEmblemHeader>

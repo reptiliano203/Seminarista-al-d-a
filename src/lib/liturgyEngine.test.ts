@@ -73,15 +73,17 @@ test('buildDailyLiturgyBundle includes complete readings and 5 non-repeating new
     'Iglesia en el Mundo': bundle.news.filter((n) => n.category === 'Iglesia en el Mundo'),
     CEM: bundle.news.filter((n) => n.category === 'CEM'),
     México: bundle.news.filter((n) => n.category === 'México'),
+    'Veracruz Puerto': bundle.news.filter((n) => n.category === 'Veracruz Puerto'),
   };
 
   assert.equal(byCategory.Vaticano.length, 5);
   assert.equal(byCategory['Iglesia en el Mundo'].length, 5);
   assert.equal(byCategory.CEM.length, 5);
   assert.equal(byCategory.México.length, 5);
+  assert.equal(byCategory['Veracruz Puerto'].length, 5);
 
   const titles = bundle.news.map((n) => n.title.toLowerCase().trim());
-  assert.equal(new Set(titles).size, 20, 'Todas las noticias deben ser únicas sin repetirse');
+  assert.equal(new Set(titles).size, 25, 'Todas las noticias deben ser únicas sin repetirse');
 
   // Verify Mexico general news is distinct from CEM
   const cemText = byCategory.CEM.map((n) => n.title).join(' ');

@@ -5,8 +5,6 @@ import { VerbumLogo } from './VerbumLogo';
 interface HeaderProps {
   currentRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
-  savedCount: number;
-  onOpenSaved: () => void;
 }
 
 const NAV_ITEMS: Array<{ route: AppRoute; label: string; hash: string }> = [
@@ -23,8 +21,6 @@ const NAV_ITEMS: Array<{ route: AppRoute; label: string; hash: string }> = [
 export const Header: React.FC<HeaderProps> = ({
   currentRoute,
   onNavigate,
-  savedCount,
-  onOpenSaved,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#FCFBF7]/95 backdrop-blur-sm border-t-[3px] border-t-[#9E1C20] border-b border-[#DFD5C3] no-print">
@@ -69,16 +65,6 @@ export const Header: React.FC<HeaderProps> = ({
             );
           })}
         </nav>
-
-        <div className="flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={onOpenSaved}
-            className="px-4 py-2 min-h-[38px] text-xs sm:text-sm font-medium text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] border border-[#7D1418] rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E1C20]"
-          >
-            Mis preparaciones ({savedCount})
-          </button>
-        </div>
       </div>
     </header>
   );

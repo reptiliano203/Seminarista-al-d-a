@@ -7,7 +7,6 @@ import {
   ExternalLink,
   Plus,
   RefreshCw,
-  Save,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -48,9 +47,7 @@ interface LiturgyHoursWorkbenchProps {
   onUpdatePreces: (preces: string[]) => void;
   customNotes: string;
   onUpdateNotes: (notes: string) => void;
-  onSavePreparation: () => void;
   onCopySheet: () => void;
-  justSaved: boolean;
   sheetCopied: boolean;
   onBackHome: () => void;
 }
@@ -88,9 +85,7 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
   onUpdatePreces,
   customNotes,
   onUpdateNotes,
-  onSavePreparation,
   onCopySheet,
-  justSaved,
   sheetCopied,
   onBackHome,
 }) => {
@@ -342,27 +337,19 @@ export const LiturgyHoursWorkbench: React.FC<LiturgyHoursWorkbenchProps> = ({
                 <button
                   type="button"
                   onClick={handleDownloadHour}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-[#1C1815] bg-[#F3EEE3] border border-[#D4C7B2] hover:bg-[#EAE1D0] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {downloaded ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-[#2D5A36]" />
+                      <Check className="w-3.5 h-3.5" />
                       <span>PDF descargado</span>
                     </>
                   ) : (
                     <>
-                      <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
+                      <Download className="w-3.5 h-3.5" />
                       <span>Descargar PDF</span>
                     </>
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={onSavePreparation}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {justSaved ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>{justSaved ? 'Guardada' : 'Guardar preparación'}</span>
                 </button>
               </div>
             </div>

@@ -232,6 +232,6 @@ export function parseLiturgiaPapalRitualArticle(
     sourceName: 'Liturgia Papal (liturgiapapal.org)',
     ...(imageUrl ? { imageUrl } : {}),
     ...(pdfAttachments.length > 0 ? { pdfAttachments } : {}),
-    sections: sections.slice(0, 80),
+    sections,
   };
 }

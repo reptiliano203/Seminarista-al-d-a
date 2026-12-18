@@ -218,6 +218,28 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Capítulo IV. Para recibir en la iglesia a un niño ya bautizado"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Orientaciones doctrinales y pastorales",
+        "url": "https://liturgiapapal.org/attachments/article/612/1%20Parte.pdf"
+      },
+      {
+        "title": "Capítulo I. Bautismo de varios niños",
+        "url": "https://liturgiapapal.org/attachments/article/612/2%20Parte.pdf"
+      },
+      {
+        "title": "Capítulo II. Bautismo de un solo niño",
+        "url": "https://liturgiapapal.org/attachments/article/612/3%20Parte.pdf"
+      },
+      {
+        "title": "Capítulo III. Bautismo de un niño en peligro de muerte",
+        "url": "https://liturgiapapal.org/attachments/article/612/4%20Parte.pdf"
+      },
+      {
+        "title": "Capítulo IV. Para recibir en la iglesia a un niño ya bautizado",
+        "url": "https://liturgiapapal.org/attachments/article/612/5%20Parte.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/1032-ritual-del-matrimonio.html": {
@@ -240,6 +262,40 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Capítulo I. Celebración del Matrimonio dentro de la Misa"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Introducción general",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Praenotanda.pdf"
+      },
+      {
+        "title": "Capítulo I. Celebración del Matrimonio dentro de la Misa",
+        "url": "https://liturgiapapal.org/attachments/article/1031/En%20Misa.pdf"
+      },
+      {
+        "title": "Capíutulo II. Celebración del Matrimonio fuera de la Misa",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Fuera%20de%20Misa.pdf"
+      },
+      {
+        "title": "Capítulo III. Celebración del Matrimonio ante un asistente laico",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Asistente%20laico.pdf"
+      },
+      {
+        "title": "Introducción general",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Introduccio%CC%81n%20general.pdf"
+      },
+      {
+        "title": "Capítulo I. Celebración del Matrimonio dentro de la Misa",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Capi%CC%81tulo%20I.pdf"
+      },
+      {
+        "title": "Capíutulo II. Celebración del Matrimonio fuera de la Misa",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Capi%CC%81tulo%20II.pdf"
+      },
+      {
+        "title": "Capítulo III. Celebración del Matrimonio entre parte católica y parte catecúmena o no cristiana",
+        "url": "https://liturgiapapal.org/attachments/article/1031/Capitulo%20III.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/946-ritual-de-%C3%B3rdenes.html": {
@@ -257,6 +313,24 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "II. Ordenación de presbíteros",
           "III. Ordenación de diáconos"
         ]
+      }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Introducción general",
+        "url": "https://liturgiapapal.org/attachments/article/945/Introduccio%CC%81n.pdf"
+      },
+      {
+        "title": "Ordenación del obispo",
+        "url": "https://liturgiapapal.org/attachments/article/945/Episcopal.pdf"
+      },
+      {
+        "title": "Ordenación de presbíteros",
+        "url": "https://liturgiapapal.org/attachments/article/945/Presbitaral.pdf"
+      },
+      {
+        "title": "Ordenación de diáconos",
+        "url": "https://liturgiapapal.org/attachments/article/945/Diaconal.pdf"
       }
     ]
   },
@@ -280,6 +354,284 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Bendición de los hijos"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "ORIENTACIONES GENERALES",
+        "url": "https://liturgiapapal.org/attachments/article/966/ORIENTACIONES%20GENERALES.pdf"
+      },
+      {
+        "title": "PRIMERA PARTE: BENDICIONES QUE SE REFIEREN DIRECTAMENTE A LAS PERSONAS",
+        "url": "https://liturgiapapal.org/attachments/article/966/I%20Parte.pdf"
+      },
+      {
+        "title": "Bendición de las familias y de sus miembros",
+        "url": "https://liturgiapapal.org/attachments/article/966/Familias%20Completo.pdf"
+      },
+      {
+        "title": "Bendición de las familias",
+        "url": "https://liturgiapapal.org/attachments/article/966/Familias.pdf"
+      },
+      {
+        "title": "Bendición anual de las familias en sus propias casas",
+        "url": "https://liturgiapapal.org/attachments/article/966/Anual%20familias.pdf"
+      },
+      {
+        "title": "Bendiciones de los esposos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Esposos.pdf"
+      },
+      {
+        "title": "Bendiciones de los niños",
+        "url": "https://liturgiapapal.org/attachments/article/966/Nin%CC%83os.pdf"
+      },
+      {
+        "title": "Bendición de los hijos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Hijos.pdf"
+      },
+      {
+        "title": "Bendición de los prometidos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Prometidos.pdf"
+      },
+      {
+        "title": "Bendición de la mujer antes o despúes del parto",
+        "url": "https://liturgiapapal.org/attachments/article/966/Parto.pdf"
+      },
+      {
+        "title": "Bendición de los ancianos que ya no salen de casa",
+        "url": "https://liturgiapapal.org/attachments/article/966/Ancianos.pdf"
+      },
+      {
+        "title": "Bendición de los enfermos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Enfermos.pdf"
+      },
+      {
+        "title": "Bendición de los que son enviados a anunciar el evangelio",
+        "url": "https://liturgiapapal.org/attachments/article/966/Anunciar.pdf"
+      },
+      {
+        "title": "Bendiciones relativas a la catequesis y a la oración en común",
+        "url": "https://liturgiapapal.org/attachments/article/966/Catequesis.pdf"
+      },
+      {
+        "title": "Bendición para diversos ministerios eclesiásticos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Ministerios1.pdf"
+      },
+      {
+        "title": "Bendición de acólitos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Acolitos.pdf"
+      },
+      {
+        "title": "Bendición de ministros de la caridad",
+        "url": "https://liturgiapapal.org/attachments/article/966/Caridad.pdf"
+      },
+      {
+        "title": "Bendición de las asociaciones de ayuda en las necesidades públicas",
+        "url": "https://liturgiapapal.org/attachments/article/966/Asociac.pdf"
+      },
+      {
+        "title": "Bendición de los peregrinos",
+        "url": "https://liturgiapapal.org/attachments/article/966/Peregrinos.pdf"
+      },
+      {
+        "title": "Bendición de los que van a emprender un viaje",
+        "url": "https://liturgiapapal.org/attachments/article/966/Viaje.pdf"
+      },
+      {
+        "title": "SEGUNDA PARTE: BENDICIONES QUE ATAñEN A LAS CONSTRUCCIONES Y A LAS DIVERSAS ACTIVIDADES DE LOS CRISTIANOS",
+        "url": "https://liturgiapapal.org/attachments/article/967/II%20Parte.pdf"
+      },
+      {
+        "title": "Bendición de los trabajos que preparan la estructura de un nuevo edificio",
+        "url": "https://liturgiapapal.org/attachments/article/967/Primera%20piedra.pdf"
+      },
+      {
+        "title": "Bendición de una nueva casa",
+        "url": "https://liturgiapapal.org/attachments/article/967/Casa2.pdf"
+      },
+      {
+        "title": "Bendición de un nuevo seminario",
+        "url": "https://liturgiapapal.org/attachments/article/967/Seminario.pdf"
+      },
+      {
+        "title": "Bendición de una nueva casa religiosa",
+        "url": "https://liturgiapapal.org/attachments/article/967/Casareligiosa.pdf"
+      },
+      {
+        "title": "Bendición de una nueva escuela o universidad",
+        "url": "https://liturgiapapal.org/attachments/article/967/Escuela.pdf"
+      },
+      {
+        "title": "Bendición de una nueva biblioteca",
+        "url": "https://liturgiapapal.org/attachments/article/967/Biblioteca.pdf"
+      },
+      {
+        "title": "Bendición de un nuevo hospital o de cualquier centro destinado al cuidado de los enfermos",
+        "url": "https://liturgiapapal.org/attachments/article/967/Hospital.pdf"
+      },
+      {
+        "title": "Bendición de un laboratorio, un taller o una tienda de comercio",
+        "url": "https://liturgiapapal.org/attachments/article/967/Taller.pdf"
+      },
+      {
+        "title": "Bendición de locales destinados a los medios de comunicación social",
+        "url": "https://liturgiapapal.org/attachments/article/967/COmunicacion.pdf"
+      },
+      {
+        "title": "Bendición de gimnasios y otras instalaciones deportivas",
+        "url": "https://liturgiapapal.org/attachments/article/967/Depote.pdf"
+      },
+      {
+        "title": "Bendición de todo lo relacionado con los desplazamientos humanos",
+        "url": "https://liturgiapapal.org/attachments/article/967/Desplazamiento.pdf"
+      },
+      {
+        "title": "Bendición de algunos instrumentos técnicos",
+        "url": "https://liturgiapapal.org/attachments/article/967/Te%CC%81cnicos.pdf"
+      },
+      {
+        "title": "Bendición de los instrumentos de trabajo",
+        "url": "https://liturgiapapal.org/attachments/article/967/Instumentos%20trabajo.pdf"
+      },
+      {
+        "title": "Bendición de una bandera",
+        "url": "https://liturgiapapal.org/attachments/article/967/Bandera.pdf"
+      },
+      {
+        "title": "Bendición de los animales",
+        "url": "https://liturgiapapal.org/attachments/article/967/Animales.pdf"
+      },
+      {
+        "title": "Bendición de los campos, las tierras de cultivo y los terrenos de pasto",
+        "url": "https://liturgiapapal.org/attachments/article/967/Campo.pdf"
+      },
+      {
+        "title": "Bendición de los términos de una población",
+        "url": "https://liturgiapapal.org/attachments/article/967/Poblacio%CC%81n.pdf"
+      },
+      {
+        "title": "Bendición en la presentación de los nuevos frutos",
+        "url": "https://liturgiapapal.org/attachments/article/967/Frutos.pdf"
+      },
+      {
+        "title": "Bendición de la mesa",
+        "url": "https://liturgiapapal.org/attachments/article/967/Mesa.pdf"
+      },
+      {
+        "title": "TERCERA PARTE: BENDICIóN DE LAS COSAS QUE EN LAS IGLESIAS SE DESTINAN AL USO LITúRGICO O A LAS PRáCTICAS DE DEVOCIóN",
+        "url": "https://liturgiapapal.org/attachments/article/968/III%20Parte.pdf"
+      },
+      {
+        "title": "Bendición del baptisterio o de la nueva pila bautismal",
+        "url": "https://liturgiapapal.org/attachments/article/968/Bautismal.pdf"
+      },
+      {
+        "title": "Bendiciones con ocasión de la inauguración de una cátedra o una sede presidencial, de un ambón, de un sagrario o de una sede para la celebración del sacramento de la penitencia",
+        "url": "https://liturgiapapal.org/attachments/article/968/PartesIglesia.pdf"
+      },
+      {
+        "title": "Cátedra o una sede presidencial",
+        "url": "https://liturgiapapal.org/attachments/article/968/Sede.pdf"
+      },
+      {
+        "title": "Ambón",
+        "url": "https://liturgiapapal.org/attachments/article/968/Ambo%CC%81n.pdf"
+      },
+      {
+        "title": "Sagrario",
+        "url": "https://liturgiapapal.org/attachments/article/968/Sagrario.pdf"
+      },
+      {
+        "title": "Sede para la celebración del sacramento de la penitencia",
+        "url": "https://liturgiapapal.org/attachments/article/968/Confesionario.pdf"
+      },
+      {
+        "title": "Bendición de una nueva puerta de la Iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/968/Puerta.pdf"
+      },
+      {
+        "title": "Bendición de una nueva cruz que se ha de exponer a la pública veneración",
+        "url": "https://liturgiapapal.org/attachments/article/968/Cruz.pdf"
+      },
+      {
+        "title": "Bendición de las imágenes que se exponen a la pública veneración de los fieles",
+        "url": "https://liturgiapapal.org/attachments/article/968/Ima%CC%81genes.pdf"
+      },
+      {
+        "title": "Bendición de una campana",
+        "url": "https://liturgiapapal.org/attachments/article/968/Campana.pdf"
+      },
+      {
+        "title": "Bendición de un órgano",
+        "url": "https://liturgiapapal.org/attachments/article/968/Organo.pdf"
+      },
+      {
+        "title": "Bendición de objetos que se usan en las celebraciones litúrgicas",
+        "url": "https://liturgiapapal.org/attachments/article/968/Celebrac.pdf"
+      },
+      {
+        "title": "Bendición del agua fuera de la celebración de la misa",
+        "url": "https://liturgiapapal.org/attachments/article/968/Agua.pdf"
+      },
+      {
+        "title": "Bendición de la corona de Adviento",
+        "url": "https://liturgiapapal.org/attachments/article/968/Adviento.pdf"
+      },
+      {
+        "title": "Bendición del Belén navideño",
+        "url": "https://liturgiapapal.org/attachments/article/968/Belen.pdf"
+      },
+      {
+        "title": "Bendición del árbol de Navidad",
+        "url": "https://liturgiapapal.org/attachments/article/968/Arbol1.pdf"
+      },
+      {
+        "title": "Bendición de las estaciones del vía crucis",
+        "url": "https://liturgiapapal.org/attachments/article/968/Via%20Crucis.pdf"
+      },
+      {
+        "title": "Bendición de un cementerio",
+        "url": "https://liturgiapapal.org/attachments/article/968/Cementerio.pdf"
+      },
+      {
+        "title": "CUARTA PARTE: BENDICIóN DE CIERTOS OBJETOS DE DEVOCIóN DEL PUEBLO CRISTIANO",
+        "url": "https://liturgiapapal.org/attachments/article/968/IV%20Parte.pdf"
+      },
+      {
+        "title": "Bendición de bebidas, comestibles u otras cosas por motivos de devoción",
+        "url": "https://liturgiapapal.org/attachments/article/968/Comestibles.pdf"
+      },
+      {
+        "title": "Bendición de los objetos destinados a ejercitar la piedad y la devoción",
+        "url": "https://liturgiapapal.org/attachments/article/968/Devocion.pdf"
+      },
+      {
+        "title": "Bendición de los rosarios",
+        "url": "https://liturgiapapal.org/attachments/article/968/Rosario.pdf"
+      },
+      {
+        "title": "Bendición e imposición del escapulario",
+        "url": "https://liturgiapapal.org/attachments/article/968/Escapulario.pdf"
+      },
+      {
+        "title": "Bendición de un hábito",
+        "url": "https://liturgiapapal.org/attachments/article/968/Habito.pdf"
+      },
+      {
+        "title": "QUINTA PARTE: BENDICIONES PARA DIVERSAS CIRCUNSTANCIAS",
+        "url": "https://liturgiapapal.org/attachments/article/968/V%20Parte.pdf"
+      },
+      {
+        "title": "Bendición en la acción de gracias por los beneficios recibidos",
+        "url": "https://liturgiapapal.org/attachments/article/968/Gracias.pdf"
+      },
+      {
+        "title": "Bendición para diversas ocasiones",
+        "url": "https://liturgiapapal.org/attachments/article/968/Diversas.pdf"
+      },
+      {
+        "title": "Parte 3",
+        "url": "https://liturgiapapal.org/attachments/article/737/Parte%203.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/1046-ritual-de-dedicaci%C3%B3n-de-iglesias-y-altares.html": {
@@ -299,6 +651,28 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "V. Bendición de un altar móvil"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "I. Colocación de la primera piedra o comienzo de la construcción de una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1045/COLOCACIO%CC%81N%20DE%20LA%20PRIMERA%20PIEDRA%20O%20COMIENZO%20DE%20LA%20CONSTRUCCIO%CC%81N%20DE%20UNA%20IGLESIA.pdf"
+      },
+      {
+        "title": "II. Dedicación de una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1045/DEDICACIO%CC%81N%20DE%20UNA%20IGLESIA.pdf"
+      },
+      {
+        "title": "III. Dedicación de una iglesia en la cual ya se celebran habitualmente los Sagrados Misterios",
+        "url": "https://liturgiapapal.org/attachments/article/1045/Donde%20ya%20se%20celebra.pdf"
+      },
+      {
+        "title": "IV. Dedicación de un altar",
+        "url": "https://liturgiapapal.org/attachments/article/1045/Dedicacion%20de%20un%20altar.pdf"
+      },
+      {
+        "title": "V. Bendición de un altar móvil",
+        "url": "https://liturgiapapal.org/attachments/article/1045/BENDICIO%CC%81N%20DE%20UN%20ALTAR.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/756-ritual-de-exequias.html": {
@@ -317,6 +691,28 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "IV. Rito simplificado de las exequias con una sola estación en la iglesia",
           "V. Celebración de las exequias ante la urna de las cenizas"
         ]
+      }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Praenotanda",
+        "url": "https://liturgiapapal.org/attachments/article/755/Praenotanda.pdf"
+      },
+      {
+        "title": "Preces para antes de las exequias",
+        "url": "https://liturgiapapal.org/attachments/article/755/Preces%20para%20antes%20de%20las%20exequias.pdf"
+      },
+      {
+        "title": "Forma típica de las exequias con tres estaciones",
+        "url": "https://liturgiapapal.org/attachments/article/755/Forma%20ti%CC%81pica%20de%20las%20exequias.pdf"
+      },
+      {
+        "title": "Rito simplificado de las exequias con una sola estación en la iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/755/Rito%20simplificado%20de%20exequias.pdf"
+      },
+      {
+        "title": "Celebración de las exequias ante la urna de las cenizas",
+        "url": "https://liturgiapapal.org/attachments/article/755/Exequias%20ante%20cenizas.pdf"
       }
     ]
   },
@@ -340,6 +736,340 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "I. La Misa estacional del obispo diocesano"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Proemio",
+        "url": "https://liturgiapapal.org/attachments/article/1015/PROEMIO.pdf"
+      },
+      {
+        "title": "Parte I: La liturgia episcopal en general",
+        "url": "https://liturgiapapal.org/attachments/article/1015/1%20Parte.pdf"
+      },
+      {
+        "title": "I. Índole e importancia de la liturgia episcopal",
+        "url": "https://liturgiapapal.org/attachments/article/1015/1.1.pdf"
+      },
+      {
+        "title": "II. Oficios y ministerios en la liturgia episcopal",
+        "url": "https://liturgiapapal.org/attachments/article/1015/1.2.pdf"
+      },
+      {
+        "title": "III. La iglesia catedral",
+        "url": "https://liturgiapapal.org/attachments/article/1015/1.3.pdf"
+      },
+      {
+        "title": "IV. Algunas normas más generales",
+        "url": "https://liturgiapapal.org/attachments/article/1015/1.4.pdf"
+      },
+      {
+        "title": "Parte II: La Misa",
+        "url": "https://liturgiapapal.org/attachments/article/1015/2%20Parte.pdf"
+      },
+      {
+        "title": "I. La Misa estacional del obispo diocesano",
+        "url": "https://liturgiapapal.org/attachments/article/1015/2.1.pdf"
+      },
+      {
+        "title": "II. Otras Misas celebradas por el obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/2.2.pdf"
+      },
+      {
+        "title": "III. Misa presidida por el obispo sin que celebre la eucaristía",
+        "url": "https://liturgiapapal.org/attachments/article/1015/2.3.pdf"
+      },
+      {
+        "title": "Parte III: Liturgia de las Horas y celebraciones de la Palabra de Dios",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3%20Parte.pdf"
+      },
+      {
+        "title": "I. Celebración de vísperas en las principales solemnidades",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.1.pdf"
+      },
+      {
+        "title": "II. Vísperas celebradas en forma más simple",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.2.pdf"
+      },
+      {
+        "title": "III. Laudes matutinas",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.3.pdf"
+      },
+      {
+        "title": "IV. Oficio de lectura",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.4.pdf"
+      },
+      {
+        "title": "V. Tercia, sexta, nona",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.5.pdf"
+      },
+      {
+        "title": "VI. Completas.",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.6.pdf"
+      },
+      {
+        "title": "VII. Celebraciones de la Palabra de Dios.VII. Celebraciones de la Palabra de Dios",
+        "url": "https://liturgiapapal.org/attachments/article/1015/3.7.pdf"
+      },
+      {
+        "title": "Parte IV. Celebración de los Misterios del Señor durante el año litúrgico",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4%20parte.pdf"
+      },
+      {
+        "title": "I. Tiempo de Adviento y de Navidad",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.1.pdf"
+      },
+      {
+        "title": "II. Fiesta de la Presentación del Señor",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.2.pdf"
+      },
+      {
+        "title": "III. Tiempo de Cuaresma",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.3.pdf"
+      },
+      {
+        "title": "IV. Miércoles de Ceniza",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.4.pdf"
+      },
+      {
+        "title": "V. Asambleas cuaresmales",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.5.pdf"
+      },
+      {
+        "title": "VI. Domingo de Ramos en la Pasión del Señor",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.6.pdf"
+      },
+      {
+        "title": "VII. Misa Crismal",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.7.pdf"
+      },
+      {
+        "title": "VIII. Sagrado Triduo Pascual",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.8.pdf"
+      },
+      {
+        "title": "IX. Misa en la Cena del Señor",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.9.pdf"
+      },
+      {
+        "title": "X. Celebración de la Pasión del Señor",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.10.pdf"
+      },
+      {
+        "title": "XI. Vigilia Pascual",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.11.pdf"
+      },
+      {
+        "title": "XII. Tiempo Pascual",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.12.pdf"
+      },
+      {
+        "title": "XIII. Tiempo durante el año",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.13.pdf"
+      },
+      {
+        "title": "XIV. Rogativas y cuatro témporas del año",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.14.pdf"
+      },
+      {
+        "title": "XV. Solemnidad del Santísimo Cuerpo y Sangre de Cristo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.15.pdf"
+      },
+      {
+        "title": "XVI. Conmemoración de todos los fieles difuntos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/4.16.pdf"
+      },
+      {
+        "title": "Parte V. Los Sacramentos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5%20Parte.pdf"
+      },
+      {
+        "title": "I. Iniciación cristiana",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5.1.pdf"
+      },
+      {
+        "title": "II. Sacramento del orden",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5.2.pdf"
+      },
+      {
+        "title": "III. Sacramento del matrimonio",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5.3.pdf"
+      },
+      {
+        "title": "IV. Sacramento de la penitencia",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5.4.pdf"
+      },
+      {
+        "title": "V. El sacramento de la unción de los enfermos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/5.5.pdf"
+      },
+      {
+        "title": "Parte VI. Sacramentales",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6%20Parte.pdf"
+      },
+      {
+        "title": "I. Bendición de un abad",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.1.pdf"
+      },
+      {
+        "title": "II. Bendición de una abadesa",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.2.pdf"
+      },
+      {
+        "title": "III. Consagración de vírgenes",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.3.pdf"
+      },
+      {
+        "title": "IV. Profesión perpetua de los religiosos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.4.pdf"
+      },
+      {
+        "title": "V. Profesión perpetua de religiosas",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.5.pdf"
+      },
+      {
+        "title": "VI. Institución de lectores y de acólitos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.6.pdf"
+      },
+      {
+        "title": "VII. Exequias presididas por el obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.7.pdf"
+      },
+      {
+        "title": "VIII. Colocación de la primera piedra o comienzo de la construcción de una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.8.pdf"
+      },
+      {
+        "title": "IX. Dedicación de una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.9.pdf"
+      },
+      {
+        "title": "X. Dedicación de una iglesia en la cual ya se celebran habitualmente los sagrados misterios",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.10.pdf"
+      },
+      {
+        "title": "XI. Dedicación de un altar",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.11.pdf"
+      },
+      {
+        "title": "XII. Bendición de una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.12.pdf"
+      },
+      {
+        "title": "XIII. Bendición de un altar",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.13.pdf"
+      },
+      {
+        "title": "XIV. Bendición del cáliz y de la patena",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.14.pdf"
+      },
+      {
+        "title": "XV. Bendición de una nueva fuente bautismal",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.15.pdf"
+      },
+      {
+        "title": "XVI. Bendición de una cruz nueva para exponerla a la veneración publica",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.16.pdf"
+      },
+      {
+        "title": "XVII. Bendición de la campana",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.17.pdf"
+      },
+      {
+        "title": "XVIII. Ritual de la coronación de una imagen de la Santísima Virgen María",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.18.pdf"
+      },
+      {
+        "title": "XIX. Bendición de un cementerio",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.19.pdf"
+      },
+      {
+        "title": "XX. Rogativa pública que debe hacerse cuando se ha inferido una grave injuria a una iglesia",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.20.pdf"
+      },
+      {
+        "title": "XXI. Procesiones",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.21.pdf"
+      },
+      {
+        "title": "XXII. Exposición y bendición Eucarística",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.22.pdf"
+      },
+      {
+        "title": "XXIII. Bendiciones que da el obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/6.23.pdf"
+      },
+      {
+        "title": "Parte VII. Días notables de la vida del obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7%20Parte.pdf"
+      },
+      {
+        "title": "I. Elección del obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.1.pdf"
+      },
+      {
+        "title": "II. Ordenación del obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.2.pdf"
+      },
+      {
+        "title": "III. Toma de posesión de la diócesis",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.3.pdf"
+      },
+      {
+        "title": "IV. Recepción del obispo en su iglesia catedral",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.4.pdf"
+      },
+      {
+        "title": "V. Imposición del palio",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.5.pdf"
+      },
+      {
+        "title": "VI. Traslado de un obispo a otra sede o renuncia de un obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.6.pdf"
+      },
+      {
+        "title": "VII. Muerte y exequias del obispo",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.7.pdf"
+      },
+      {
+        "title": "VIII. Sede episcopal vacante",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.8.pdf"
+      },
+      {
+        "title": "IX. Celebración de algunos aniversarios",
+        "url": "https://liturgiapapal.org/attachments/article/1015/7.9.pdf"
+      },
+      {
+        "title": "Parte VIII. Celebraciones litúrgicas unidas con actos solemnes de gobierno episcopal",
+        "url": "https://liturgiapapal.org/attachments/article/1015/8%20Parte.pdf"
+      },
+      {
+        "title": "I. Concilios plenarios o concilios provinciales y sínodos diocesanos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/8.1.pdf"
+      },
+      {
+        "title": "II. Visita pastoral",
+        "url": "https://liturgiapapal.org/attachments/article/1015/8.2.pdf"
+      },
+      {
+        "title": "III. Introducción del nuevo párroco",
+        "url": "https://liturgiapapal.org/attachments/article/1015/8.3.pdf"
+      },
+      {
+        "title": "Apéndices",
+        "url": "https://liturgiapapal.org/attachments/article/1015/Apendices.pdf"
+      },
+      {
+        "title": "I. Vestiduras de los prelados",
+        "url": "https://liturgiapapal.org/attachments/article/1015/A1.pdf"
+      },
+      {
+        "title": "II. Tabla de los días litúrgicos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/A2.pdf"
+      },
+      {
+        "title": "III. Tabla de las Misas rituales, para diversas circunstancias, votivas y de las Misas por los difuntos",
+        "url": "https://liturgiapapal.org/attachments/article/1015/A3.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/566-oraciones-para-revestirse.html": {
@@ -357,6 +1087,24 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Oraciones que puede rezar el obispo"
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Oraciones Misa",
+        "url": "https://liturgiapapal.org/attachments/article/518/Oraciones%20Misa.pdf"
+      },
+      {
+        "title": "Oraciones que puede rezar el diácono",
+        "url": "https://liturgiapapal.org/attachments/article/518/Oraciones%20diacono.pdf"
+      },
+      {
+        "title": "Oraciones que puede rezar el presbítero",
+        "url": "https://liturgiapapal.org/attachments/article/518/Oraciones%20presbitero.pdf"
+      },
+      {
+        "title": "Oraciones que puede rezar el obispo",
+        "url": "https://liturgiapapal.org/attachments/article/518/Oraciones%20obispo.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/recursos-lit%C3%BArgicos/libros-lit%C3%BArgicos/1149-rito-para-instituir-catequistas.html": {
@@ -372,6 +1120,16 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Versión típica latina",
           "Traducción al español"
         ]
+      }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Versión típica latina",
+        "url": "https://liturgiapapal.org/attachments/article/1148/CATECHISTARUM.pdf"
+      },
+      {
+        "title": "Traducción al español",
+        "url": "https://liturgiapapal.org/attachments/article/1148/Catequistas.pdf"
       }
     ]
   },
@@ -452,6 +1210,28 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Tras el Bautismo, el párroco del lugar en donde se celebró debe anotar el nombre de los bautizados, del ministro, de los padres y de los padrinos; y del lugar y del día del nacimiento y de aquél en que se administró el sacramento (CIC 877)."
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Ritual del Bautismo de niños — Orientaciones doctrinales y pastorales",
+        "url": "https://liturgiapapal.org/attachments/article/612/1%20Parte.pdf"
+      },
+      {
+        "title": "Ritual del Bautismo de niños — Capítulo I. Bautismo de varios niños",
+        "url": "https://liturgiapapal.org/attachments/article/612/2%20Parte.pdf"
+      },
+      {
+        "title": "Ritual del Bautismo de niños — Capítulo II. Bautismo de un solo niño",
+        "url": "https://liturgiapapal.org/attachments/article/612/3%20Parte.pdf"
+      },
+      {
+        "title": "Ritual del Bautismo de niños — Capítulo III. Bautismo de un niño en peligro de muerte",
+        "url": "https://liturgiapapal.org/attachments/article/612/4%20Parte.pdf"
+      },
+      {
+        "title": "Ritual del Bautismo de niños — Capítulo IV. Para recibir en la iglesia a un niño ya bautizado",
+        "url": "https://liturgiapapal.org/attachments/article/612/5%20Parte.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentos/876-la-confirmaci%C3%B3n.html": {
@@ -526,6 +1306,12 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Una vez recibida la absolución el penitente proclama la misericordia de Dios y le da gracias con una breve aclamación entre las que propone el ritual, y que son tomadas de la Escritura. Puede ser a modo de diálogo, en el que el sacerdote dice “Dad gracias al Señor, porque es bueno”, a lo que el penitente responde: “Porque es eterna su misericordia”. Después, el sacerdote despide al penitente diciéndole: “El Señor ha perdonado tus pecados. Vete en paz.” (RP 20 y 103)."
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Ritual de la Penitencia (PDF original)",
+        "url": "https://liturgiapapal.org/attachments/article/844/Ritual%20de%20la%20Penitencia.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentos/843-celebraciones-penitenciales.html": {
@@ -547,6 +1333,12 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "La tercera parte es el examen de conciencia, pues “conviene preparar la recepción de este sacramento mediante un examen de conciencia hecho a la luz de la Palabra de Dios” (CEC 1454). Para ello se guarda un tiempo de silencio en el que cada uno examina su conciencia. En vez del silencio, el sacerdote, el diácono u otro ministro puede proponer las preguntas del examen de conciencia que aparecen en el ritual (RP 129).",
           "La cuarta parte es la confesión general de los pecados. Al terminar el examen de conciencia, a invitación del diácono o de otro ministro, todos se arrodillan o se inclinan y recitan el “Yo pecador”. Luego, de pie, se hace una oración litáncia o se entona un cántico que concluye con la Oración del Señor. (RP 130)."
         ]
+      }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Ritual de la Penitencia (PDF original)",
+        "url": "https://liturgiapapal.org/attachments/article/844/Ritual%20de%20la%20Penitencia.pdf"
       }
     ]
   },
@@ -679,6 +1471,12 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "Todos responden Amén. Posteriormente se enciende el primer cirio de la corona (Bendicional 1241)."
         ]
       }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Ver el Bendicional",
+        "url": "https://liturgiapapal.org/attachments/article/968/Adviento.pdf"
+      }
     ]
   },
   "https://liturgiapapal.org/index.php/manual-de-liturgia/sacramentales/1042-la-bendici%C3%B3n-del-%C2%ABbel%C3%A9n%C2%BB-o-%C2%ABnacimiento%C2%BB.html": {
@@ -700,6 +1498,12 @@ export const LITURGIA_PAPAL_RITUAL_DETAILS_BY_URL: Record<string, RitualDetail> 
           "La segunda es: “Oh, Dios, Padre nuestro, que tanto amaste al mundo que nos has entregado a tu único Hijo Jesús, nacido de la Virgen María, para salvarnos y llevarnos de nuevo a ti, te pedimos que con tu bendición estas imágenes del nacimiento nos ayuden a celebrar la Navidad con alegríay a ver a Cristo presente en todos los que necesitan nuestro amor. Te lo pedimos en el nombre de Jesús, tu Hijo amado, que vive y reina por los siglos de los siglos.”",
           "Al terminar cualquiera de las oraciones, todos responden “Amén”."
         ]
+      }
+    ],
+    "pdfAttachments": [
+      {
+        "title": "Ver el Bendicional",
+        "url": "https://liturgiapapal.org/attachments/article/968/Belen.pdf"
       }
     ]
   },

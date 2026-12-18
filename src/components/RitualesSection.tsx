@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Check, Copy, Download, ExternalLink, FileText, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, Copy, Download, ExternalLink, Eye, FileText, RefreshCw, X } from 'lucide-react';
 import type { RitualCategory, RitualDetail, RitualPdfAttachment, RitualSummary } from '../types/liturgy';
 import { SafeImage } from './SafeImage';
 import {
+  buildRitualOriginalPdfBundleProxyUrl,
+  buildRitualOriginalPdfPreviewUrl,
   buildRitualOriginalPdfProxyUrl,
   buildRitualPdfBlob,
   sanitizeFilenameSlug,
@@ -62,6 +64,12 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingAttachmentUrl, setDownloadingAttachmentUrl] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<RitualPdfAttachment | null>(null);
+
+  useEffect(() => {
+    setPreviewAttachment(null);
+    setDownloadError(null);
+  }, [selectedRitualUrl]);
 
   const downloadOriginalPdf = async (
     attachment: RitualPdfAttachment,
@@ -69,7 +77,7 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
   ): Promise<boolean> => {
     const filenameSlug = sanitizeFilenameSlug(fallbackTitle || attachment.title);
     const proxyUrl = buildRitualOriginalPdfProxyUrl(attachment.url, filenameSlug);
-    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(18000) });
+    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(25000) });
     if (!res.ok) return false;
     const blob = await res.blob();
     if (blob.size < 100) return false;
@@ -103,7 +111,7 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
     try {
       const attachments = activeDetail.pdfAttachments ?? [];
 
-      // If liturgiapapal.org provides a single original PDF for this ritual, download it directly.
+      // 1) Single original PDF from liturgiapapal.org -> download exact untouched bytes
       if (attachments.length === 1) {
         try {
           const ok = await downloadOriginalPdf(attachments[0], activeDetail.title);
@@ -112,12 +120,51 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
             setTimeout(() => setDownloaded(false), 1800);
             return;
           }
+          setDownloadError(
+            'No se pudo obtener el PDF original desde liturgiapapal.org en este momento. Intenta de nuevo o ábrelo en la fuente original.'
+          );
+          return;
         } catch {
-          // Fall through cleanly to PDF generated from original page content
+          setDownloadError(
+            'Tiempo de espera agotado al descargar el PDF original desde liturgiapapal.org.'
+          );
+          return;
         }
       }
 
-      // Otherwise generate a complete Rituale Romanum PDF directly from the original page content.
+      // 2) Multiple original PDF parts (e.g. Bautismo 5 partes, Matrimonio 8 partes) -> lossless merge of exact original pages
+      if (attachments.length > 1) {
+        const filenameSlug = sanitizeFilenameSlug(activeDetail.title);
+        const batchUrls = attachments.slice(0, 10).map((a) => a.url);
+        const bundleUrl = buildRitualOriginalPdfBundleProxyUrl(batchUrls, filenameSlug);
+        try {
+          const res = await fetch(bundleUrl, { signal: AbortSignal.timeout(45000) });
+          if (res.ok) {
+            const blob = await res.blob();
+            if (blob.size > 500 && triggerBlobDownload(`${filenameSlug}-original.pdf`, blob)) {
+              setDownloaded(true);
+              setTimeout(() => setDownloaded(false), 1800);
+              if (attachments.length > 10) {
+                setDownloadError(
+                  `Este libro tiene ${attachments.length} PDFs originales en liturgiapapal.org. Se unieron las primeras 10 partes originales; puedes descargar cada parte individualmente en la lista de abajo.`
+                );
+              }
+              return;
+            }
+          }
+          setDownloadError(
+            'No se pudo unir automáticamente el libro original. Descarga cualquiera de los PDFs originales individuales de la lista de abajo.'
+          );
+          return;
+        } catch {
+          setDownloadError(
+            'Tiempo de espera agotado al reunir las partes del PDF original. Descarga las partes individuales en la lista de abajo.'
+          );
+          return;
+        }
+      }
+
+      // 3) HTML-only commentary pages on liturgiapapal.org that truly have no PDF file attached
       const pdfBlob = buildRitualPdfBlob(activeDetail);
       const filename = `${sanitizeFilenameSlug(activeDetail.title)}.pdf`;
       if (triggerBlobDownload(filename, pdfBlob)) {
@@ -355,7 +402,13 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
                       ) : (
                         <>
                           <Download className="w-3.5 h-3.5 text-[#9E1C20]" />
-                          <span>Descargar PDF</span>
+                          <span>
+                            {activeDetail.pdfAttachments && activeDetail.pdfAttachments.length > 0
+                              ? activeDetail.pdfAttachments.length > 1
+                                ? `Descargar PDF original (${Math.min(activeDetail.pdfAttachments.length, 10)} partes)`
+                                : 'Descargar PDF original'
+                              : 'Descargar texto en PDF'}
+                          </span>
                         </>
                       )}
                     </button>
@@ -403,37 +456,84 @@ export const RitualesSection: React.FC<RitualesSectionProps> = ({
                         </h3>
                       </div>
                       <span className="text-xs text-[#5A5046]">
-                        Descarga directa desde liturgiapapal.org
+                        Archivos originales sin modificar de liturgiapapal.org
                       </span>
                     </div>
                     <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                       {activeDetail.pdfAttachments.map((att) => {
                         const isBusy = downloadingAttachmentUrl === att.url;
+                        const isPreviewing = previewAttachment?.url === att.url;
                         return (
                           <li
                             key={att.url}
-                            className="flex items-center justify-between gap-3 bg-[#FCFBF7] border border-[#DFD5C3] rounded-sm px-3.5 py-2.5"
+                            className={`flex flex-col gap-2 bg-[#FCFBF7] border rounded-sm px-3.5 py-2.5 ${
+                              isPreviewing ? 'border-[#9E1C20]' : 'border-[#DFD5C3]'
+                            }`}
                           >
                             <span className="text-xs font-medium text-[#1C1815] leading-snug line-clamp-2">
                               {att.title}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadAttachment(att)}
-                              disabled={isBusy}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#9E1C20] hover:bg-[#F3EEE3] border border-[#D4C7B2] rounded-sm cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-                            >
-                              {isBusy ? (
-                                <RefreshCw className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <Download className="w-3 h-3" />
-                              )}
-                              <span>{isBusy ? 'Bajando...' : 'PDF'}</span>
-                            </button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewAttachment(isPreviewing ? null : att)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#1C1815] hover:bg-[#F3EEE3] border border-[#D4C7B2] rounded-sm cursor-pointer whitespace-nowrap shrink-0"
+                              >
+                                <Eye className="w-3 h-3 text-[#9E1C20]" />
+                                <span>{isPreviewing ? 'Ocultar' : 'Ver'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadAttachment(att)}
+                                disabled={isBusy}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#FCFBF7] bg-[#9E1C20] hover:bg-[#7D1418] rounded-sm cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                              >
+                                {isBusy ? (
+                                  <RefreshCw className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Download className="w-3 h-3" />
+                                )}
+                                <span>{isBusy ? 'Bajando...' : 'PDF original'}</span>
+                              </button>
+                            </div>
                           </li>
                         );
                       })}
                     </ul>
+
+                    {previewAttachment && (
+                      <div className="mt-4 border border-[#D4C7B2] bg-[#FCFBF7] rounded-sm overflow-hidden">
+                        <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#EFE9DC] border-b border-[#D4C7B2]">
+                          <p className="text-xs font-semibold text-[#9E1C20] truncate">
+                            Vista previa original: {previewAttachment.title}
+                          </p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={buildRitualOriginalPdfPreviewUrl(previewAttachment.url)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#1C1815] hover:text-[#9E1C20] underline underline-offset-4 whitespace-nowrap"
+                            >
+                              <span>Abrir</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAttachment(null)}
+                              aria-label="Cerrar vista previa del PDF"
+                              className="p-1 text-[#5A5046] hover:text-[#9E1C20] cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <iframe
+                          title={previewAttachment.title}
+                          src={buildRitualOriginalPdfPreviewUrl(previewAttachment.url)}
+                          className="w-full h-[540px] bg-white border-0"
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 

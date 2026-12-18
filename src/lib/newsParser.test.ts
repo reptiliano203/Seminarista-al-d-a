@@ -4,6 +4,7 @@ import {
   extractEwtnArticleLinks,
   parseArticleOgAndLead,
   parseRssFeed,
+  parseXeuVeracruzHtml,
 } from './newsParser';
 
 test('parseRssFeed extracts Vatican News & Desde la Fe items with corresponding images', () => {
@@ -111,3 +112,40 @@ test('parseRssFeed extracts media:thumbnail, upgrades BBC resolution, decodes &a
   );
   assert.equal(items[2].imageUrl, undefined);
 });
+
+test('parseXeuVeracruzHtml extracts Veracruz Puerto articles with standard webp images and clean titles', () => {
+  const html = `
+    <article>
+      <a href="https://xeu.mx/veracruz/1444192/cruz-roja-veracruz-advierte-pirotecnia">
+        <img data-src="https://xeu.mx/contenidos/imagenes/noticias/thumb/2026/12/1444192xeu20261218124854.webp" />
+      </a>
+      <a href="https://xeu.mx/veracruz/1444192/cruz-roja-veracruz-advierte-pirotecnia">
+        Cruz Roja Veracruz advierte&#x3a; un descuido podr&iacute;a causar lesiones &#128264;
+      </a>
+    </article>
+    <article>
+      <a href="/veracruz/1444121/servicio-de-agua-veracruz">
+        <img src="https://xeu.mx/contenidos/imagenes/noticias/thumb/2026/12/1444121xeu20261217213949.webp" />
+      </a>
+      <a href="/veracruz/1444121/servicio-de-agua-veracruz">
+        jueves 17 diciembre 2026 Toma precauciones; suspenderán servicio de agua en Veracruz
+      </a>
+    </article>
+  `;
+
+  const parsed = parseXeuVeracruzHtml(html);
+  assert.equal(parsed.length, 2);
+  assert.equal(
+    parsed[0].title,
+    'Cruz Roja Veracruz advierte: un descuido podría causar lesiones'
+  );
+  assert.equal(
+    parsed[0].imageUrl,
+    'https://xeu.mx/contenidos/imagenes/noticias/standard/2026/12/1444192xeu20261218124854.webp'
+  );
+  assert.equal(parsed[0].pubDate, '18 dic 2026');
+  assert.equal(parsed[1].title, 'Toma precauciones; suspenderán servicio de agua en Veracruz');
+  assert.equal(parsed[1].link, 'https://xeu.mx/veracruz/1444121/servicio-de-agua-veracruz');
+  assert.equal(parsed[1].pubDate, '17 dic 2026');
+});
+

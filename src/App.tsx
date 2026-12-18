@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import {
   adaptMonicionesLocally,
   buildDailyLiturgyBundle,
@@ -6,7 +7,6 @@ import {
   buildEuchologyForDay,
   buildHourPreparation,
   formatIsoDate,
-  formatPreparationAsText,
   selectSacredArtworkForDay,
 } from './lib/liturgyEngine';
 import { mergeSantoralLists } from './lib/santoralParser';
@@ -35,7 +35,6 @@ import type {
   RitualSummary,
   SacredArtwork,
   SaintEntry,
-  SavedPreparation,
   TraditionFilter,
 } from './types/liturgy';
 import { Header } from './components/Header';
@@ -48,9 +47,8 @@ import { ReflectionsAndJaculatorias } from './components/ReflectionsAndJaculator
 import { MonicionesSection } from './components/MonicionesSection';
 import { RitualesSection } from './components/RitualesSection';
 import { NewsSection } from './components/NewsSection';
-import { SavedPreparationsDrawer } from './components/SavedPreparationsDrawer';
 import { VerbumLogo } from './components/VerbumLogo';
-import { CatholicDivider, CatholicEmblem } from './components/CatholicEmblems';
+import { CatholicEmblem } from './components/CatholicEmblems';
 
 async function readJsonSafe<T>(res: Response): Promise<T | null> {
   try {
@@ -62,7 +60,6 @@ async function readJsonSafe<T>(res: Response): Promise<T | null> {
   }
 }
 
-const STORAGE_KEY_PREPS = 'seminarista_al_dia_preparations_v1';
 const STORAGE_KEY_JAC = 'seminarista_al_dia_jaculatoria_v1';
 
 const VALID_ROUTES: AppRoute[] = [
@@ -95,17 +92,6 @@ function parseRouteFromHash(): AppRoute {
     return 'inicio';
   } catch {
     return 'inicio';
-  }
-}
-
-function readSavedPreparations(): SavedPreparation[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_PREPS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SavedPreparation[]) : [];
-  } catch {
-    return [];
   }
 }
 
@@ -229,14 +215,8 @@ export default function App() {
   const [ritualDetailLoading, setRitualDetailLoading] = useState(false);
   const [ritualDetailError, setRitualDetailError] = useState<string | null>(null);
 
-  // Saved preparations state
-  const [savedPreparations, setSavedPreparations] = useState<SavedPreparation[]>(() =>
-    readSavedPreparations()
-  );
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [justSaved, setJustSaved] = useState(false);
+  // Copy confirmation state
   const [sheetCopied, setSheetCopied] = useState(false);
-  const [drawerCopiedId, setDrawerCopiedId] = useState<string | null>(null);
 
   // Sync URL hash changes
   useEffect(() => {
@@ -901,66 +881,20 @@ export default function App() {
     }
   };
 
-  const buildCurrentPreparationRecord = (): SavedPreparation => ({
-    id: `prep-${Date.now()}`,
-    savedAt: new Date().toISOString(),
-    date: bundle.day.date,
-    celebrationTitle: bundle.day.celebrationTitle,
-    rank: selectedRank,
-    color: bundle.day.color,
-    hour: selectedHour,
-    readingsVariant,
-    occasion: moniciones.occasion,
-    selectedJaculatoria: activeJaculatoria.text,
-    customNotes,
-    euchologyColecta: euchology.colecta,
-    precesCustom: customPreces,
-    moniciones,
-  });
-
-  const persistPreparations = (next: SavedPreparation[]) => {
-    setSavedPreparations(next);
-    try {
-      localStorage.setItem(STORAGE_KEY_PREPS, JSON.stringify(next));
-    } catch {
-      // ignore storage quota errors
-    }
-  };
-
-  const handleSavePreparation = () => {
-    const record = buildCurrentPreparationRecord();
-    persistPreparations([record, ...savedPreparations]);
-    setJustSaved(true);
-    setTimeout(() => setJustSaved(false), 1800);
-  };
-
   const handleCopySheet = async () => {
-    const text = formatPreparationAsText(buildCurrentPreparationRecord());
+    const text = [
+      `${hourPrep.hourLabel.toUpperCase()} — ${bundle.day.celebrationTitle}`,
+      `${bundle.day.formattedDate} · Semana ${bundle.day.psalterWeek} · Color ${bundle.day.color}`,
+      '',
+      `Colecta: ${euchology.colecta}`,
+      '',
+      'Preces:',
+      ...customPreces.map((p, i) => `${i + 1}. ${p}`),
+      ...(customNotes.trim() ? ['', `Notas: ${customNotes.trim()}`] : []),
+    ].join('\n');
     await copyTextToClipboard(text);
     setSheetCopied(true);
     setTimeout(() => setSheetCopied(false), 1800);
-  };
-
-  const handleLoadPreparation = (prep: SavedPreparation) => {
-    setSelectedDate(prep.date);
-    setSelectedRank(prep.rank);
-    setSelectedHour(prep.hour);
-    setReadingsVariant(prep.readingsVariant);
-    setCustomNotes(prep.customNotes);
-    setCustomPreces(prep.precesCustom);
-    setMoniciones(prep.moniciones);
-    setDrawerOpen(false);
-    navigateTo('liturgia');
-  };
-
-  const handleCopyDrawerPreparation = async (prep: SavedPreparation) => {
-    await copyTextToClipboard(formatPreparationAsText(prep));
-    setDrawerCopiedId(prep.id);
-    setTimeout(() => setDrawerCopiedId(null), 1800);
-  };
-
-  const handleDeletePreparation = (id: string) => {
-    persistPreparations(savedPreparations.filter((p) => p.id !== id));
   };
 
   return (
@@ -968,8 +902,6 @@ export default function App() {
       <Header
         currentRoute={currentRoute}
         onNavigate={navigateTo}
-        savedCount={savedPreparations.length}
-        onOpenSaved={() => setDrawerOpen(true)}
       />
 
       {/* Mobile/Tablet section navigation bar below sticky header */}
@@ -1105,9 +1037,7 @@ export default function App() {
             onUpdatePreces={setCustomPreces}
             customNotes={customNotes}
             onUpdateNotes={setCustomNotes}
-            onSavePreparation={handleSavePreparation}
             onCopySheet={handleCopySheet}
-            justSaved={justSaved}
             sheetCopied={sheetCopied}
             onBackHome={() => navigateTo('inicio')}
           />
@@ -1220,118 +1150,24 @@ export default function App() {
         )}
       </main>
 
-      <footer className="bg-[#F3EEE3] border-t border-[#DFD5C3] border-b-[3px] border-b-[#9E1C20] py-10 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <CatholicDivider symbol="trefoilCross" className="mb-8" />
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#5A5046]">
-          <div>
-            <div className="flex items-center gap-3">
-              <VerbumLogo sizeClassName="w-11 h-11" />
-              <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[#DFD5C3]">
-                <CatholicEmblem name="chiRho" className="w-6 h-6" />
-                <CatholicEmblem name="alphaOmega" className="w-6 h-6" />
-                <CatholicEmblem name="anchorCross" className="w-6 h-6" />
-              </div>
-            </div>
-            <p className="mt-2">
-              Ritual romano, Liturgia de las Horas, Mesa de la Palabra, servicio del ambón y vida eclesial.
-            </p>
+      <footer className="bg-[#F3EEE3] border-t border-[#DFD5C3] border-b-[3px] border-b-[#9E1C20] py-6 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center gap-3 text-center">
+          <div className="flex items-center justify-center gap-6">
+            <VerbumLogo sizeClassName="w-10 h-10" />
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 text-xs font-medium text-[#1C1815] bg-[#FCFBF7] hover:bg-[#EAE1D0] border border-[#D4C7B2] rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ArrowUp className="w-3.5 h-3.5 text-[#9E1C20]" />
+              <span>Ir arriba</span>
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <a
-              href="#/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('inicio');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Inicio
-            </a>
-            <a
-              href="#/liturgia"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('liturgia');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Liturgia de las Horas
-            </a>
-            <a
-              href="#/lecturas"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('lecturas');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Lecturas
-            </a>
-            <a
-              href="#/santoral"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('santoral');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Santoral
-            </a>
-            <a
-              href="#/angelus"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('angelus');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Ángelus
-            </a>
-            <a
-              href="#/moniciones"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('moniciones');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Moniciones
-            </a>
-            <a
-              href="#/rituales"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('rituales');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Rituales
-            </a>
-            <a
-              href="#/noticias"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('noticias');
-              }}
-              className="hover:text-[#9E1C20] underline underline-offset-4"
-            >
-              Noticias
-            </a>
-          </div>
-          </div>
+          <p className="text-xs text-[#5A5046] tracking-wide">
+            Verbum Daily by Δ
+          </p>
         </div>
       </footer>
-
-      <SavedPreparationsDrawer
-        open={drawerOpen}
-        preparations={savedPreparations}
-        copiedId={drawerCopiedId}
-        onClose={() => setDrawerOpen(false)}
-        onLoadPreparation={handleLoadPreparation}
-        onCopyPreparation={handleCopyDrawerPreparation}
-        onDeletePreparation={handleDeletePreparation}
-      />
     </div>
   );
 }
